@@ -5,7 +5,9 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 @AnalyzeClasses(
 		packages = "de.safeaiproxy",
@@ -14,19 +16,25 @@ import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 class ArchitectureTest {
 
 	@ArchTest
-	static final ArchRule domainDoesNotDependOnOuterLayersOrFrameworks = noClasses()
-			.that().resideInAPackage("..domain..")
+	static final ArchRule domainDependsOnlyOnDomainAndCoreJava = classes()
+			.that().resideInAPackage("de.safeaiproxy.domain..")
+			.should().onlyDependOnClassesThat().resideInAnyPackage(
+					"de.safeaiproxy.domain..",
+					"java.."
+			);
+
+	@ArchTest
+	static final ArchRule domainDoesNotDependOnForbiddenJdkPackages = noClasses()
+			.that().resideInAPackage("de.safeaiproxy.domain..")
 			.should().dependOnClassesThat().resideInAnyPackage(
-					"..application..",
-					"..infrastructure..",
-					"..web..",
-					"org.springframework..",
-					"jakarta..",
 					"java.sql..",
-					"javax.sql..",
-					"org.apache.pdfbox.."
-			)
-			.allowEmptyShould(true);
+					"java.net.http.."
+			);
+
+	@ArchTest
+	static final ArchRule topLevelPackagesAreFreeOfCycles = slices()
+			.matching("de.safeaiproxy.(*)..")
+			.should().beFreeOfCycles();
 
 	@ArchTest
 	static final ArchRule applicationDoesNotDependOnInfrastructureOrWeb = noClasses()

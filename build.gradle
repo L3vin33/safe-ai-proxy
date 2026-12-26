@@ -58,7 +58,7 @@ tasks.named('jacocoTestCoverageVerification') {
 	}
 }
 
-// Phase 1: enforce domain coverage gate once domain classes exist
-// tasks.named('check') {
-// 	dependsOn tasks.named('jacocoTestCoverageVerification')
-// }
+// Enforce domain line coverage gate (>= 85%)
+tasks.named('check') {
+	dependsOn tasks.named('jacocoTestCoverageVerification')
+}
