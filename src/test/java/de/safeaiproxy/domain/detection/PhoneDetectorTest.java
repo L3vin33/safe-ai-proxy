@@ -48,7 +48,7 @@ class PhoneDetectorTest {
 
 	@Test
 	void rejectsDatesIpAddressesAndBareOrderNumbers() {
-		String text = "Datum: 15.04.2026, ISO: 2026-04-15, Slash: 15/04/2026, "
+		String text = "Datum: 15.04.2026, ISO: 2026-04-15, Dash: 05-04-2026, Slash: 15/04/2026, "
 				+ "IP: 192.0.2.1, Order 987654321, ID: 1234567890, Kurz: 030-12.";
 		assertThat(detector.detect(text)).isEmpty();
 	}

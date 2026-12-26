@@ -2,6 +2,7 @@ package de.safeaiproxy.domain.detection;
 
 import de.safeaiproxy.domain.DetectionSource;
 import de.safeaiproxy.domain.EntityType;
+import de.safeaiproxy.domain.PolicyProfile;
 import de.safeaiproxy.domain.TextSpan;
 import org.junit.jupiter.api.Test;
 
@@ -44,6 +45,19 @@ class IpAddressDetectorTest {
 			assertThat(span.entityType()).isEqualTo(EntityType.IP_ADDRESS);
 			assertThat(span.source()).isEqualTo(DetectionSource.DETERMINISTIC);
 		});
+	}
+
+	@Test
+	void detectsIpv4MappedIpv6AsSingleSpanAndPreservesPlainLabeledIpv4() {
+		String text = "Mapped: ::ffff:192.0.2.1, Full: 0:0:0:0:0:ffff:198.51.100.7, IP:192.0.2.1.";
+		List<TextSpan> directSpans = detector.detect(text);
+		List<TextSpan> pipelineSpans = DeterministicDetectionPipeline.withDefaultDetectors()
+				.detect(text, PolicyProfile.DEV_LOGS);
+
+		assertThat(directSpans).extracting(s -> s.extractFrom(text))
+				.containsExactly("::ffff:192.0.2.1", "0:0:0:0:0:ffff:198.51.100.7", "192.0.2.1");
+		assertThat(pipelineSpans).extracting(s -> s.extractFrom(text))
+				.containsExactly("::ffff:192.0.2.1", "0:0:0:0:0:ffff:198.51.100.7", "192.0.2.1");
 	}
 
 	@Test

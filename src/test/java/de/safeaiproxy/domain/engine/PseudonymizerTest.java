@@ -102,6 +102,43 @@ class PseudonymizerTest {
 	}
 
 	@Test
+	void ignoresOverflowPlaceholderIndicesInTextAndExistingMapping() {
+		String text = "Literal [PERSON_99999999999] und Name Max.";
+		TextSpan maxSpan = span(text, "Max", EntityType.PERSON);
+		Map<String, String> existing = Map.of("[PERSON_99999999999]", "Ignored Overflow");
+
+		PseudonymizationResult result = pseudonymizer.pseudonymize(text, List.of(maxSpan), existing);
+
+		assertThat(result.pseudonymizedText()).isEqualTo("Literal [PERSON_99999999999] und Name [PERSON_1].");
+		assertThat(result.placeholderToOriginal())
+				.containsEntry("[PERSON_1]", "Max")
+				.containsEntry("[PERSON_99999999999]", "Ignored Overflow");
+		assertThat(result.entityCounts()).containsEntry(EntityType.PERSON, 1);
+	}
+
+	@Test
+	void normalizesUnicodeAndLineBreakWhitespaceForIbanAndPhone() {
+		String iban1 = "DE36 0000 0000 0000 0000 00";
+		String iban2 = "DE36\u00A00000\n0000\r\n0000 0000 00";
+		String phone1 = "+49 30 1234567";
+		String phone2 = "+49\u00A030\n1234567";
+		String text = iban1 + " | " + iban2 + " | " + phone1 + " | " + phone2;
+		List<TextSpan> spans = List.of(
+				span(text, iban1, EntityType.IBAN),
+				span(text, iban2, EntityType.IBAN),
+				span(text, phone1, EntityType.PHONE),
+				span(text, phone2, EntityType.PHONE)
+		);
+
+		PseudonymizationResult result = pseudonymizer.pseudonymize(text, spans);
+
+		assertThat(result.pseudonymizedText()).isEqualTo("[IBAN_1] | [IBAN_1] | [PHONE_1] | [PHONE_1]");
+		assertThat(result.entityCounts())
+				.containsEntry(EntityType.IBAN, 1)
+				.containsEntry(EntityType.PHONE, 1);
+	}
+
+	@Test
 	void rejectsOverlappingOrOutOfBoundsSpans() {
 		String text = "Hallo Welt";
 		TextSpan s1 = new TextSpan(0, 6, EntityType.PERSON, DetectionSource.MANUAL);

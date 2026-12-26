@@ -56,7 +56,7 @@ public final class Pseudonymizer {
 					"\\[(PERSON|ORGANIZATION|LOCATION|EMAIL|IBAN|PHONE|IP_ADDRESS|SECRET|INSURANCE_ID)_([1-9]\\d*)\\]"
 			);
 
-	private static final Set<Character> IBAN_SEPARATORS = Set.of('-', '/', '(', ')', '.', ' ', '\t');
+	private static final Set<Character> COMPACT_SEPARATORS = Set.of('-', '/', '(', ')', '.');
 
 	/**
 	 * Pseudonymizes {@code text} using a fresh empty session mapping.
@@ -147,9 +147,13 @@ public final class Pseudonymizer {
 	private static void reserveIndicesFromText(String text, Map<EntityType, Set<Integer>> reservedIndices) {
 		Matcher matcher = PLACEHOLDER_PATTERN.matcher(text);
 		while (matcher.find()) {
-			EntityType type = EntityType.valueOf(matcher.group(1));
-			int index = Integer.parseInt(matcher.group(2));
-			reservedIndices.get(type).add(index);
+			try {
+				EntityType type = EntityType.valueOf(matcher.group(1));
+				int index = Integer.parseInt(matcher.group(2));
+				reservedIndices.get(type).add(index);
+			} catch (NumberFormatException ignored) {
+				// Indices exceeding Integer.MAX_VALUE cannot collide with newly allocated 1-based int indices.
+			}
 		}
 	}
 
@@ -200,7 +204,7 @@ public final class Pseudonymizer {
 			case INSURANCE_ID:
 				StringBuilder cleaned = new StringBuilder();
 				for (char c : value.toCharArray()) {
-					if (!IBAN_SEPARATORS.contains(c)) {
+					if (!COMPACT_SEPARATORS.contains(c) && !Character.isWhitespace(c) && !Character.isSpaceChar(c)) {
 						cleaned.append(c);
 					}
 				}
@@ -218,9 +222,13 @@ public final class Pseudonymizer {
 		if (!matcher.matches()) {
 			return null;
 		}
-		EntityType type = EntityType.valueOf(matcher.group(1));
-		int index = Integer.parseInt(matcher.group(2));
-		return new PlaceholderKey(type, index);
+		try {
+			EntityType type = EntityType.valueOf(matcher.group(1));
+			int index = Integer.parseInt(matcher.group(2));
+			return new PlaceholderKey(type, index);
+		} catch (NumberFormatException ex) {
+			return null;
+		}
 	}
 
 	private record EntityKey(EntityType type, String normalizedValue) {

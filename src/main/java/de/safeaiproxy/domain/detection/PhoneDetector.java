@@ -34,7 +34,8 @@ public final class PhoneDetector implements EntityDetector {
 	);
 
 	private static final Pattern DATE_DOT = Pattern.compile("\\d{2}\\.\\d{2}\\.\\d{4}");
-	private static final Pattern DATE_DASH = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+	private static final Pattern DATE_ISO = Pattern.compile("\\d{4}-\\d{2}-\\d{2}");
+	private static final Pattern DATE_DASH = Pattern.compile("\\d{2}-\\d{2}-\\d{4}");
 	private static final Pattern DATE_SLASH = Pattern.compile("\\d{2}/\\d{2}/\\d{4}");
 	private static final Pattern IPV4 = Pattern.compile("(?:\\d{1,3}\\.){3}\\d{1,3}");
 
@@ -109,6 +110,7 @@ public final class PhoneDetector implements EntityDetector {
 			return false;
 		}
 		if (DATE_DOT.matcher(candidate).matches()
+				|| DATE_ISO.matcher(candidate).matches()
 				|| DATE_DASH.matcher(candidate).matches()
 				|| DATE_SLASH.matcher(candidate).matches()
 				|| IPV4.matcher(candidate).matches()) {

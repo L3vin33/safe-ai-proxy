@@ -33,8 +33,12 @@ public final class IpAddressDetector implements EntityDetector {
 			"(?<![A-Za-z0-9.])(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})(?![A-Za-z0-9]|\\.\\d)"
 	);
 
+	private static final Pattern IPV6_MAPPED_IPV4_PATTERN = Pattern.compile(
+			"(?<![A-Za-z0-9:])((?:[0-9A-Fa-f]{0,4}:){2,6})(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})(?![A-Za-z0-9:]|\\.\\d)"
+	);
+
 	private static final Pattern IPV6_PATTERN = Pattern.compile(
-			"(?<![A-Za-z0-9:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![A-Za-z0-9:])"
+			"(?<![A-Za-z0-9:])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![A-Za-z0-9:]|\\.\\d)"
 	);
 
 	@Override
@@ -55,9 +59,21 @@ public final class IpAddressDetector implements EntityDetector {
 		}
 		List<TextSpan> spans = new ArrayList<>();
 
+		// Detect full IPv4-mapped IPv6 addresses first so the trailing IPv4 is not split off.
+		Matcher mappedMatcher = IPV6_MAPPED_IPV4_PATTERN.matcher(text);
+		while (mappedMatcher.find()) {
+			String prefix = mappedMatcher.group(1);
+			if (isValidIpv6PrefixForMappedIpv4(prefix) && isValidIpv4Groups(mappedMatcher, 2)) {
+				spans.add(new TextSpan(
+						mappedMatcher.start(), mappedMatcher.end(),
+						EntityType.IP_ADDRESS, DetectionSource.DETERMINISTIC
+				));
+			}
+		}
+
 		Matcher ipv4Matcher = IPV4_PATTERN.matcher(text);
 		while (ipv4Matcher.find()) {
-			if (isValidIpv4(ipv4Matcher)) {
+			if (!overlapsAny(spans, ipv4Matcher.start(), ipv4Matcher.end()) && isValidIpv4Groups(ipv4Matcher, 1)) {
 				spans.add(new TextSpan(
 						ipv4Matcher.start(), ipv4Matcher.end(), EntityType.IP_ADDRESS, DetectionSource.DETERMINISTIC
 				));
@@ -67,7 +83,7 @@ public final class IpAddressDetector implements EntityDetector {
 		Matcher ipv6Matcher = IPV6_PATTERN.matcher(text);
 		while (ipv6Matcher.find()) {
 			String candidate = ipv6Matcher.group();
-			if (isValidIpv6(candidate)) {
+			if (!overlapsAny(spans, ipv6Matcher.start(), ipv6Matcher.end()) && isValidIpv6(candidate)) {
 				spans.add(new TextSpan(
 						ipv6Matcher.start(), ipv6Matcher.end(), EntityType.IP_ADDRESS, DetectionSource.DETERMINISTIC
 				));
@@ -78,9 +94,18 @@ public final class IpAddressDetector implements EntityDetector {
 		return List.copyOf(spans);
 	}
 
-	private static boolean isValidIpv4(Matcher matcher) {
-		for (int i = 1; i <= 4; i++) {
-			String octet = matcher.group(i);
+	private static boolean overlapsAny(List<TextSpan> spans, int start, int end) {
+		for (TextSpan span : spans) {
+			if (start < span.end() && span.start() < end) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static boolean isValidIpv4Groups(Matcher matcher, int firstGroupIndex) {
+		for (int i = 0; i < 4; i++) {
+			String octet = matcher.group(firstGroupIndex + i);
 			if (octet.length() > 1 && octet.charAt(0) == '0') {
 				return false;
 			}
@@ -90,6 +115,32 @@ public final class IpAddressDetector implements EntityDetector {
 			}
 		}
 		return true;
+	}
+
+	private static boolean isValidIpv6PrefixForMappedIpv4(String prefixWithTrailingColon) {
+		if (!prefixWithTrailingColon.endsWith(":") || prefixWithTrailingColon.contains(":::")) {
+			return false;
+		}
+		String prefix = prefixWithTrailingColon.substring(0, prefixWithTrailingColon.length() - 1);
+		if (prefix.equals(":")) {
+			// "::" prefix (e.g. ::192.0.2.1)
+			return true;
+		}
+		int doubleColonIndex = prefix.indexOf("::");
+		if (doubleColonIndex >= 0) {
+			if (prefix.indexOf("::", doubleColonIndex + 2) >= 0) {
+				return false;
+			}
+			String left = prefix.substring(0, doubleColonIndex);
+			String right = prefix.substring(doubleColonIndex + 2);
+			int leftCount = countValidGroups(left);
+			int rightCount = countValidGroups(right);
+			if (leftCount < 0 || rightCount < 0) {
+				return false;
+			}
+			return leftCount + rightCount < 6;
+		}
+		return countValidGroups(prefix) == 6;
 	}
 
 	private static boolean isValidIpv6(String candidate) {
