@@ -4,16 +4,19 @@ import de.safeaiproxy.application.AnalyzePdfUseCase;
 import de.safeaiproxy.application.AnalyzeTextUseCase;
 import de.safeaiproxy.application.AuditLogRepository;
 import de.safeaiproxy.application.DeleteSessionUseCase;
+import de.safeaiproxy.application.EvalDatasetProvider;
 import de.safeaiproxy.application.GetDashboardMetricsUseCase;
 import de.safeaiproxy.application.LlmEntityDetector;
 import de.safeaiproxy.application.PdfTextExtractor;
 import de.safeaiproxy.application.RehydrateResponseUseCase;
 import de.safeaiproxy.application.ReviewAndPseudonymizeUseCase;
+import de.safeaiproxy.application.RunEvaluationUseCase;
 import de.safeaiproxy.application.SessionStore;
 import de.safeaiproxy.domain.detection.DeterministicDetectionPipeline;
 import de.safeaiproxy.domain.engine.Pseudonymizer;
 import de.safeaiproxy.domain.engine.Rehydrator;
 import de.safeaiproxy.domain.engine.SpanMerger;
+import de.safeaiproxy.domain.evaluation.EvaluationCalculator;
 import de.safeaiproxy.infrastructure.llm.LlmTextSpanMatcher;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -54,6 +57,11 @@ public class SafeAiProxyConfig {
 	@Bean
 	public Rehydrator rehydrator() {
 		return new Rehydrator();
+	}
+
+	@Bean
+	public EvaluationCalculator evaluationCalculator() {
+		return new EvaluationCalculator();
 	}
 
 	@Bean
@@ -132,5 +140,24 @@ public class SafeAiProxyConfig {
 	@Bean
 	public GetDashboardMetricsUseCase getDashboardMetricsUseCase(AuditLogRepository auditLogRepository) {
 		return new GetDashboardMetricsUseCase(auditLogRepository);
+	}
+
+	@Bean
+	public RunEvaluationUseCase runEvaluationUseCase(
+			EvalDatasetProvider datasetProvider,
+			DeterministicDetectionPipeline deterministicPipeline,
+			LlmEntityDetector llmEntityDetector,
+			SpanMerger spanMerger,
+			EvaluationCalculator evaluationCalculator,
+			Clock systemClock
+	) {
+		return new RunEvaluationUseCase(
+				datasetProvider,
+				deterministicPipeline,
+				llmEntityDetector,
+				spanMerger,
+				evaluationCalculator,
+				systemClock
+		);
 	}
 }

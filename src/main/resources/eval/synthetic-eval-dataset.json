@@ -1,0 +1,333 @@
+{
+  "cases": [
+    {
+      "id": "eval-01",
+      "title": "Kundenanfrage B2B",
+      "text": "Bitte senden Sie das Angebot an Herr Max Mustermann von der Musterwerk GmbH in Berlin, erreichbar unter max.mustermann@example.org.",
+      "expectedSpans": [
+        {
+          "start": 37,
+          "end": 51,
+          "entityType": "PERSON",
+          "expectedText": "Max Mustermann"
+        },
+        {
+          "start": 60,
+          "end": 75,
+          "entityType": "ORGANIZATION",
+          "expectedText": "Musterwerk GmbH"
+        },
+        {
+          "start": 79,
+          "end": 85,
+          "entityType": "LOCATION",
+          "expectedText": "Berlin"
+        },
+        {
+          "start": 104,
+          "end": 130,
+          "entityType": "EMAIL",
+          "expectedText": "max.mustermann@example.org"
+        }
+      ]
+    },
+    {
+      "id": "eval-02",
+      "title": "Arztbrief Gesundheitsdaten",
+      "text": "Rueckfrage von Dr. Clara Sonderfall (Nordlicht Klinik) zur Versichertennummer A123456780. Antwort bitte an clara.sonderfall@example.org.",
+      "expectedSpans": [
+        {
+          "start": 19,
+          "end": 35,
+          "entityType": "PERSON",
+          "expectedText": "Clara Sonderfall"
+        },
+        {
+          "start": 37,
+          "end": 53,
+          "entityType": "ORGANIZATION",
+          "expectedText": "Nordlicht Klinik"
+        },
+        {
+          "start": 78,
+          "end": 88,
+          "entityType": "INSURANCE_ID",
+          "expectedText": "A123456780"
+        },
+        {
+          "start": 107,
+          "end": 135,
+          "entityType": "EMAIL",
+          "expectedText": "clara.sonderfall@example.org"
+        }
+      ]
+    },
+    {
+      "id": "eval-03",
+      "title": "Krankenkassen-Rueckfrage",
+      "text": "Frau Erika Beispiel meldet eine Rueckfrage zur KVNR B987654321 aus Musterstadt, Telefon +49 30 5550192.",
+      "expectedSpans": [
+        {
+          "start": 5,
+          "end": 19,
+          "entityType": "PERSON",
+          "expectedText": "Erika Beispiel"
+        },
+        {
+          "start": 52,
+          "end": 62,
+          "entityType": "INSURANCE_ID",
+          "expectedText": "B987654321"
+        },
+        {
+          "start": 67,
+          "end": 78,
+          "entityType": "LOCATION",
+          "expectedText": "Musterstadt"
+        },
+        {
+          "start": 88,
+          "end": 102,
+          "entityType": "PHONE",
+          "expectedText": "+49 30 5550192"
+        }
+      ]
+    },
+    {
+      "id": "eval-04",
+      "title": "SEPA-Abrechnung",
+      "text": "Rechnung der BeispielTech AG mit Sitz in 10115 Berlin. Ueberweisung auf DE89370400440532013000, Rueckfragen an buchhaltung@example.com.",
+      "expectedSpans": [
+        {
+          "start": 13,
+          "end": 28,
+          "entityType": "ORGANIZATION",
+          "expectedText": "BeispielTech AG"
+        },
+        {
+          "start": 47,
+          "end": 53,
+          "entityType": "LOCATION",
+          "expectedText": "Berlin"
+        },
+        {
+          "start": 72,
+          "end": 94,
+          "entityType": "IBAN",
+          "expectedText": "DE89370400440532013000"
+        },
+        {
+          "start": 111,
+          "end": 134,
+          "entityType": "EMAIL",
+          "expectedText": "buchhaltung@example.com"
+        }
+      ]
+    },
+    {
+      "id": "eval-05",
+      "title": "Internationale Zahlung",
+      "text": "Herr Thomas Testfall bittet um Pruefung der IBAN AT611904300234573201. Rueckruf unter 040 5550148 erbeten.",
+      "expectedSpans": [
+        {
+          "start": 5,
+          "end": 20,
+          "entityType": "PERSON",
+          "expectedText": "Thomas Testfall"
+        },
+        {
+          "start": 49,
+          "end": 69,
+          "entityType": "IBAN",
+          "expectedText": "AT611904300234573201"
+        },
+        {
+          "start": 86,
+          "end": 97,
+          "entityType": "PHONE",
+          "expectedText": "040 5550148"
+        }
+      ]
+    },
+    {
+      "id": "eval-06",
+      "title": "Incident-Log API-Key",
+      "text": "Fehler auf Host 192.0.2.10 beim Starten des Dienstes. Konfiguration enthielt api_key=synth_key_alpha_2026, Alert an ops@example.test.",
+      "expectedSpans": [
+        {
+          "start": 16,
+          "end": 26,
+          "entityType": "IP_ADDRESS",
+          "expectedText": "192.0.2.10"
+        },
+        {
+          "start": 85,
+          "end": 105,
+          "entityType": "SECRET",
+          "expectedText": "synth_key_alpha_2026"
+        },
+        {
+          "start": 116,
+          "end": 132,
+          "entityType": "EMAIL",
+          "expectedText": "ops@example.test"
+        }
+      ]
+    },
+    {
+      "id": "eval-07",
+      "title": "API-Konfiguration Bearer",
+      "text": "Proxy-Log: Client 198.51.100.42 nutzte Authorization: Bearer synth-bearer-token-2026-0001 sowie password=TestPass2026Safe.",
+      "expectedSpans": [
+        {
+          "start": 18,
+          "end": 31,
+          "entityType": "IP_ADDRESS",
+          "expectedText": "198.51.100.42"
+        },
+        {
+          "start": 61,
+          "end": 89,
+          "entityType": "SECRET",
+          "expectedText": "synth-bearer-token-2026-0001"
+        },
+        {
+          "start": 105,
+          "end": 121,
+          "entityType": "SECRET",
+          "expectedText": "TestPass2026Safe"
+        }
+      ]
+    },
+    {
+      "id": "eval-08",
+      "title": "Netzwerk- und Token-Analyse",
+      "text": "Eingehende Verbindung von 2001:db8::1 ueber Gateway 203.0.113.7 mit auth_token=demo_token_99887766. Meldung an security@example.org.",
+      "expectedSpans": [
+        {
+          "start": 26,
+          "end": 37,
+          "entityType": "IP_ADDRESS",
+          "expectedText": "2001:db8::1"
+        },
+        {
+          "start": 52,
+          "end": 63,
+          "entityType": "IP_ADDRESS",
+          "expectedText": "203.0.113.7"
+        },
+        {
+          "start": 79,
+          "end": 98,
+          "entityType": "SECRET",
+          "expectedText": "demo_token_99887766"
+        },
+        {
+          "start": 111,
+          "end": 131,
+          "entityType": "EMAIL",
+          "expectedText": "security@example.org"
+        }
+      ]
+    },
+    {
+      "id": "eval-09",
+      "title": "Kundenservice Versicherung",
+      "text": "Frau Anna Muster von der Beispiel Versicherung in Hamburg fragt zu KVNR A123456780. Kontakt: +49 40 5550123, anna.muster@example.com.",
+      "expectedSpans": [
+        {
+          "start": 5,
+          "end": 16,
+          "entityType": "PERSON",
+          "expectedText": "Anna Muster"
+        },
+        {
+          "start": 25,
+          "end": 46,
+          "entityType": "ORGANIZATION",
+          "expectedText": "Beispiel Versicherung"
+        },
+        {
+          "start": 50,
+          "end": 57,
+          "entityType": "LOCATION",
+          "expectedText": "Hamburg"
+        },
+        {
+          "start": 72,
+          "end": 82,
+          "entityType": "INSURANCE_ID",
+          "expectedText": "A123456780"
+        },
+        {
+          "start": 93,
+          "end": 107,
+          "entityType": "PHONE",
+          "expectedText": "+49 40 5550123"
+        },
+        {
+          "start": 109,
+          "end": 132,
+          "entityType": "EMAIL",
+          "expectedText": "anna.muster@example.com"
+        }
+      ]
+    },
+    {
+      "id": "eval-10",
+      "title": "Support-Ticket ohne Anrede",
+      "text": "Internes Ticket: Lukas Testmann meldete einen Login-Fehler von IP 192.0.2.77. Rueckmeldung bitte an lukas.testmann@example.test.",
+      "expectedSpans": [
+        {
+          "start": 17,
+          "end": 31,
+          "entityType": "PERSON",
+          "expectedText": "Lukas Testmann"
+        },
+        {
+          "start": 66,
+          "end": 76,
+          "entityType": "IP_ADDRESS",
+          "expectedText": "192.0.2.77"
+        },
+        {
+          "start": 100,
+          "end": 127,
+          "entityType": "EMAIL",
+          "expectedText": "lukas.testmann@example.test"
+        }
+      ]
+    },
+    {
+      "id": "eval-11",
+      "title": "Stoerungsmeldung ohne Suffix",
+      "text": "Rueckmeldung der Stadtwerke Nord aus München: Zahlung auf DE89370400440532013000 bestaetigt, Hotline 089 5550174.",
+      "expectedSpans": [
+        {
+          "start": 17,
+          "end": 32,
+          "entityType": "ORGANIZATION",
+          "expectedText": "Stadtwerke Nord"
+        },
+        {
+          "start": 37,
+          "end": 44,
+          "entityType": "LOCATION",
+          "expectedText": "München"
+        },
+        {
+          "start": 58,
+          "end": 80,
+          "entityType": "IBAN",
+          "expectedText": "DE89370400440532013000"
+        },
+        {
+          "start": 101,
+          "end": 112,
+          "entityType": "PHONE",
+          "expectedText": "089 5550174"
+        }
+      ]
+    }
+  ]
+}
