@@ -49,4 +49,14 @@ class PolicyProfileTest {
 					.isInstanceOf(UnsupportedOperationException.class);
 		}
 	}
+
+	@Test
+	void configuresExpectedMinLlmConfidenceThresholds() {
+		assertThat(PolicyProfile.GDPR_STANDARD.minLlmConfidence()).isEqualTo(0.70);
+		assertThat(PolicyProfile.HEALTHCARE_CUSTOMER_SERVICE.minLlmConfidence()).isEqualTo(0.55);
+		assertThat(PolicyProfile.DEV_LOGS.minLlmConfidence()).isEqualTo(0.75);
+		assertThat(PolicyProfile.HEALTHCARE_CUSTOMER_SERVICE.minLlmConfidence())
+				.isLessThan(PolicyProfile.GDPR_STANDARD.minLlmConfidence())
+				.isLessThan(PolicyProfile.DEV_LOGS.minLlmConfidence());
+	}
 }

@@ -5,8 +5,8 @@ import java.util.EnumSet;
 import java.util.Set;
 
 /**
- * Policy profiles controlling which {@link EntityType} values are active during detection.
- * LLM confidence thresholds are intentionally deferred to Phase 2 alongside {@code LlmEntityDetector}.
+ * Policy profiles controlling which {@link EntityType} values are active during detection
+ * and the minimum confidence threshold required for LLM-detected spans.
  */
 public enum PolicyProfile {
 	GDPR_STANDARD(
@@ -20,11 +20,13 @@ public enum PolicyProfile {
 					EntityType.PHONE,
 					EntityType.IP_ADDRESS,
 					EntityType.SECRET
-			)
+			),
+			0.70
 	),
 	HEALTHCARE_CUSTOMER_SERVICE(
 			"Gesundheitsdaten / Kundenservice",
-			EnumSet.allOf(EntityType.class)
+			EnumSet.allOf(EntityType.class),
+			0.55
 	),
 	DEV_LOGS(
 			"Dev / Logs",
@@ -35,15 +37,18 @@ public enum PolicyProfile {
 					EntityType.IBAN,
 					EntityType.PHONE,
 					EntityType.PERSON
-			)
+			),
+			0.75
 	);
 
 	private final String displayNameDe;
 	private final Set<EntityType> enabledTypes;
+	private final double minLlmConfidence;
 
-	PolicyProfile(String displayNameDe, Set<EntityType> enabledTypes) {
+	PolicyProfile(String displayNameDe, Set<EntityType> enabledTypes, double minLlmConfidence) {
 		this.displayNameDe = displayNameDe;
 		this.enabledTypes = Collections.unmodifiableSet(EnumSet.copyOf(enabledTypes));
+		this.minLlmConfidence = minLlmConfidence;
 	}
 
 	/**
@@ -62,6 +67,15 @@ public enum PolicyProfile {
 	 */
 	public Set<EntityType> enabledTypes() {
 		return enabledTypes;
+	}
+
+	/**
+	 * Returns the minimum confidence threshold required to accept an LLM-detected span.
+	 *
+	 * @return confidence threshold in {@code [0.0, 1.0]}
+	 */
+	public double minLlmConfidence() {
+		return minLlmConfidence;
 	}
 
 	/**
