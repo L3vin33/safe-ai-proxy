@@ -1,0 +1,155 @@
+package de.safeaiproxy.application;
+
+import de.safeaiproxy.domain.DetectionSource;
+import de.safeaiproxy.domain.EntityType;
+import de.safeaiproxy.domain.PolicyProfile;
+import de.safeaiproxy.domain.TextSpan;
+import de.safeaiproxy.domain.detection.DeterministicDetectionPipeline;
+import de.safeaiproxy.domain.engine.Pseudonymizer;
+import de.safeaiproxy.domain.engine.SpanMerger;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class ReviewAndPseudonymizeUseCaseTest {
+
+	private static final Instant FIXED_NOW = Instant.parse("2026-12-27T15:00:00Z");
+
+	private TestStore store;
+	private ReviewAndPseudonymizeUseCase reviewUseCase;
+	private AnalyzeTextUseCase analyzeUseCase;
+
+	@BeforeEach
+	void setUp() {
+		store = new TestStore();
+		Clock clock = Clock.fixed(FIXED_NOW, ZoneOffset.UTC);
+		SpanMerger merger = new SpanMerger();
+		reviewUseCase = new ReviewAndPseudonymizeUseCase(store, merger, new Pseudonymizer(), clock);
+		analyzeUseCase = new AnalyzeTextUseCase(
+				DeterministicDetectionPipeline.withDefaultDetectors(),
+				(text, profile) -> LlmDetectionResult.disabled(),
+				store,
+				merger,
+				clock
+		);
+	}
+
+	@Test
+	void addsManualSpansForAllOrSingleOccurrenceAndOverridesLowerPriority() {
+		String text = "Projekt Orion mit Mail erika@example.org und Projekt Orion.";
+		ProxySession session = analyzeUseCase.analyze(null, text, PolicyProfile.GDPR_STANDARD);
+
+		ManualSpanUpdateResult notFound = reviewUseCase.addManualSpans(
+				session.id(),
+				"Unbekannt",
+				EntityType.ORGANIZATION,
+				true
+		);
+		assertThat(notFound.addedCount()).isZero();
+
+		ManualSpanUpdateResult single = reviewUseCase.addManualSpans(
+				session.id(),
+				"Projekt Orion",
+				EntityType.ORGANIZATION,
+				false
+		);
+		assertThat(single.addedCount()).isEqualTo(1);
+		assertThat(single.session().detectedSpans())
+				.anyMatch(s -> s.entityType() == EntityType.ORGANIZATION && s.source() == DetectionSource.MANUAL);
+
+		ManualSpanUpdateResult all = reviewUseCase.addManualSpans(
+				session.id(),
+				"Projekt Orion",
+				EntityType.ORGANIZATION,
+				true
+		);
+		assertThat(all.addedCount()).isEqualTo(2);
+		long manualCount = all.session().detectedSpans().stream()
+				.filter(s -> s.source() == DetectionSource.MANUAL)
+				.count();
+		assertThat(manualCount).isEqualTo(2);
+
+		// Override deterministic email span with MANUAL PERSON
+		ManualSpanUpdateResult override = reviewUseCase.addManualSpans(
+				session.id(),
+				"erika@example.org",
+				EntityType.PERSON,
+				true
+		);
+		assertThat(override.addedCount()).isEqualTo(1);
+		assertThat(override.session().detectedSpans())
+				.anyMatch(s -> s.extractFrom(text).equals("erika@example.org")
+						&& s.entityType() == EntityType.PERSON
+						&& s.source() == DetectionSource.MANUAL);
+	}
+
+	@Test
+	void pseudonymizesOnlySelectedValidIndicesAndKeepsMultiTurnConsistency() {
+		String text = "Mail 1: max@example.org und Mail 2: erika@example.org";
+		ProxySession session = analyzeUseCase.analyze(null, text, PolicyProfile.GDPR_STANDARD);
+
+		// Select only index 0, include invalid/out-of-bounds/null indices
+		ProxySession firstPass = reviewUseCase.pseudonymize(session.id(), Arrays.asList(0, -1, 99, null));
+		assertThat(firstPass.pseudonymizedText())
+				.contains("[EMAIL_1]")
+				.contains("erika@example.org");
+		assertThat(firstPass.placeholderToOriginal()).containsEntry("[EMAIL_1]", "max@example.org");
+
+		// Second analyze in the same session retains mapping for max@example.org
+		String secondText = "Folge-Mail von erika@example.org und max@example.org";
+		ProxySession secondSession = analyzeUseCase.analyze(session.id(), secondText, PolicyProfile.GDPR_STANDARD);
+		ProxySession secondPass = reviewUseCase.pseudonymize(secondSession.id(), List.of(0, 1));
+
+		assertThat(secondPass.placeholderToOriginal())
+				.containsEntry("[EMAIL_1]", "max@example.org")
+				.containsEntry("[EMAIL_2]", "erika@example.org");
+		assertThat(secondPass.pseudonymizedText())
+				.isEqualTo("Folge-Mail von [EMAIL_2] und [EMAIL_1]");
+	}
+
+	@Test
+	void throwsSessionNotFoundForMissingOrExpiredSession() {
+		UUID missing = UUID.randomUUID();
+		assertThatThrownBy(() -> reviewUseCase.addManualSpans(missing, "Test", EntityType.PERSON, true))
+				.isInstanceOf(SessionNotFoundException.class);
+		assertThatThrownBy(() -> reviewUseCase.pseudonymize(missing, List.of(0)))
+				.isInstanceOf(SessionNotFoundException.class);
+		assertThat(reviewUseCase.findSession(null)).isEmpty();
+	}
+
+	private static final class TestStore implements SessionStore {
+		private final Map<UUID, ProxySession> data = new HashMap<>();
+
+		@Override
+		public Optional<ProxySession> findById(UUID id) {
+			return Optional.ofNullable(data.get(id));
+		}
+
+		@Override
+		public void save(ProxySession session) {
+			data.put(session.id(), session);
+		}
+
+		@Override
+		public void deleteById(UUID id) {
+			data.remove(id);
+		}
+
+		@Override
+		public int size() {
+			return data.size();
+		}
+	}
+}
