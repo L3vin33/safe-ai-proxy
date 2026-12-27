@@ -1,8 +1,11 @@
 package de.safeaiproxy.web;
 
+import de.safeaiproxy.application.AnalyzePdfResult;
+import de.safeaiproxy.application.AnalyzePdfUseCase;
 import de.safeaiproxy.application.AnalyzeTextUseCase;
 import de.safeaiproxy.application.DeleteSessionUseCase;
 import de.safeaiproxy.application.ManualSpanUpdateResult;
+import de.safeaiproxy.application.PdfExtractionException;
 import de.safeaiproxy.application.ProxySession;
 import de.safeaiproxy.application.RehydrateResponseUseCase;
 import de.safeaiproxy.application.ReviewAndPseudonymizeUseCase;
@@ -27,11 +30,15 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -54,19 +61,36 @@ public class WorkbenchController {
 			"Sitzung und alle Zuordnungen wurden sofort aus dem RAM gelöscht.";
 	static final String MANUAL_TERM_NOT_FOUND_MESSAGE_DE =
 			"Der angegebene Begriff wurde im Originaltext nicht gefunden.";
+	static final String PDF_EMPTY_MESSAGE_DE =
+			"Bitte wählen Sie eine PDF-Datei zum Hochladen aus.";
+	static final String PDF_TOO_LARGE_MESSAGE_DE =
+			"Die PDF-Datei überschreitet die maximale Größe von 10 MB.";
+	static final String PDF_TOO_MANY_PAGES_MESSAGE_DE =
+			"Die PDF-Datei überschreitet das Limit von maximal 50 Seiten.";
+	static final String PDF_ENCRYPTED_MESSAGE_DE =
+			"Passwortgeschützte oder verschlüsselte PDF-Dateien werden nicht unterstützt.";
+	static final String PDF_INVALID_MESSAGE_DE =
+			"Die hochgeladene Datei ist kein gültiges oder lesbares PDF.";
+	static final String PDF_NO_TEXT_MESSAGE_DE =
+			"Aus der PDF-Datei konnte kein Text extrahiert werden (z. B. reiner Bild-Scan).";
+	static final String PDF_TRUNCATED_WARNING_DE =
+			"Hinweis: Der extrahierte PDF-Text überschritt das Limit von 50.000 Zeichen und wurde gekürzt. Der abgeschnittene Teil wurde nicht geprüft oder pseudonymisiert.";
 
 	private final AnalyzeTextUseCase analyzeTextUseCase;
+	private final AnalyzePdfUseCase analyzePdfUseCase;
 	private final ReviewAndPseudonymizeUseCase reviewAndPseudonymizeUseCase;
 	private final RehydrateResponseUseCase rehydrateResponseUseCase;
 	private final DeleteSessionUseCase deleteSessionUseCase;
 
 	public WorkbenchController(
 			AnalyzeTextUseCase analyzeTextUseCase,
+			AnalyzePdfUseCase analyzePdfUseCase,
 			ReviewAndPseudonymizeUseCase reviewAndPseudonymizeUseCase,
 			RehydrateResponseUseCase rehydrateResponseUseCase,
 			DeleteSessionUseCase deleteSessionUseCase
 	) {
 		this.analyzeTextUseCase = Objects.requireNonNull(analyzeTextUseCase, "analyzeTextUseCase must not be null");
+		this.analyzePdfUseCase = Objects.requireNonNull(analyzePdfUseCase, "analyzePdfUseCase must not be null");
 		this.reviewAndPseudonymizeUseCase = Objects.requireNonNull(
 				reviewAndPseudonymizeUseCase,
 				"reviewAndPseudonymizeUseCase must not be null"
@@ -107,6 +131,69 @@ public class WorkbenchController {
 		ProxySession session = analyzeTextUseCase.analyze(existingId, analyzeForm.getText(), selectedPolicy);
 		request.getSession(true).setAttribute(SESSION_ATTR_PROXY_ID, session.id().toString());
 		return "redirect:/";
+	}
+
+	@PostMapping("/analyze/pdf")
+	public String analyzePdf(
+			@RequestParam(value = "file", required = false) MultipartFile file,
+			@RequestParam(value = "policyProfile", required = false) String rawPolicyProfile,
+			HttpServletRequest request,
+			RedirectAttributes redirectAttributes
+	) {
+		if (file == null || file.isEmpty()) {
+			redirectAttributes.addFlashAttribute("flashWarning", PDF_EMPTY_MESSAGE_DE);
+			return "redirect:/";
+		}
+		if (file.getSize() > AnalyzePdfUseCase.MAX_FILE_SIZE_BYTES) {
+			redirectAttributes.addFlashAttribute("flashWarning", PDF_TOO_LARGE_MESSAGE_DE);
+			return "redirect:/";
+		}
+
+		byte[] pdfBytes;
+		try {
+			pdfBytes = file.getBytes();
+		} catch (IOException ex) {
+			redirectAttributes.addFlashAttribute("flashWarning", PDF_INVALID_MESSAGE_DE);
+			return "redirect:/";
+		}
+
+		PolicyProfile selectedPolicy = parsePolicyOrDefault(rawPolicyProfile);
+		UUID existingId = extractSessionId(request.getSession(false));
+		try {
+			AnalyzePdfResult result = analyzePdfUseCase.analyzePdf(existingId, pdfBytes, selectedPolicy);
+			request.getSession(true).setAttribute(SESSION_ATTR_PROXY_ID, result.session().id().toString());
+			if (result.textTruncated()) {
+				redirectAttributes.addFlashAttribute("flashWarning", PDF_TRUNCATED_WARNING_DE);
+			} else {
+				redirectAttributes.addFlashAttribute("flashSuccess", "PDF erfolgreich im RAM analysiert.");
+			}
+			return "redirect:/";
+		} catch (PdfExtractionException ex) {
+			redirectAttributes.addFlashAttribute("flashWarning", mapPdfErrorDe(ex.reason()));
+			return "redirect:/";
+		}
+	}
+
+	private static PolicyProfile parsePolicyOrDefault(String rawPolicyProfile) {
+		if (rawPolicyProfile == null || rawPolicyProfile.isBlank()) {
+			return DEFAULT_POLICY;
+		}
+		try {
+			return PolicyProfile.valueOf(rawPolicyProfile.trim().toUpperCase(Locale.ROOT));
+		} catch (IllegalArgumentException ex) {
+			return DEFAULT_POLICY;
+		}
+	}
+
+	private static String mapPdfErrorDe(PdfExtractionException.Reason reason) {
+		return switch (reason) {
+			case EMPTY_FILE -> PDF_EMPTY_MESSAGE_DE;
+			case FILE_TOO_LARGE -> PDF_TOO_LARGE_MESSAGE_DE;
+			case TOO_MANY_PAGES -> PDF_TOO_MANY_PAGES_MESSAGE_DE;
+			case ENCRYPTED -> PDF_ENCRYPTED_MESSAGE_DE;
+			case INVALID_OR_CORRUPT -> PDF_INVALID_MESSAGE_DE;
+			case NO_EXTRACTABLE_TEXT -> PDF_NO_TEXT_MESSAGE_DE;
+		};
 	}
 
 	@PostMapping("/spans/manual")

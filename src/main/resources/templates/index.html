@@ -74,6 +74,37 @@
 					<button type="submit" class="btn btn-primary">Text analysieren</button>
 				</div>
 			</form>
+
+			<hr class="my-4">
+
+			<div>
+				<h3 class="h6 mb-3">Oder PDF-Dokument lokal im RAM analysieren</h3>
+				<form th:action="@{/analyze/pdf}" method="post" enctype="multipart/form-data" class="row g-3 align-items-end">
+					<div class="col-md-5">
+						<label for="pdf-file-input" class="form-label small fw-medium">PDF-Datei auswählen</label>
+						<input type="file"
+							   id="pdf-file-input"
+							   name="file"
+							   accept="application/pdf,.pdf"
+							   class="form-control">
+					</div>
+					<div class="col-md-4">
+						<label for="pdf-policy-select" class="form-label small fw-medium">Policy-Profil</label>
+						<select id="pdf-policy-select" name="policyProfile" class="form-select">
+							<option th:each="profile : ${policyProfiles}"
+									th:value="${profile.name()}"
+									th:selected="${profile == vm.activePolicy}"
+									th:text="${profile.displayNameDe()}"></option>
+						</select>
+					</div>
+					<div class="col-md-3">
+						<button type="submit" class="btn btn-outline-primary w-100">PDF analysieren</button>
+					</div>
+				</form>
+				<p class="small text-body-secondary mt-2 mb-0">
+					Max. 10 MB · max. 50 Seiten · reine In-Memory-Verarbeitung · Dateiname wird weder gespeichert noch geloggt.
+				</p>
+			</div>
 		</div>
 	</section>
 

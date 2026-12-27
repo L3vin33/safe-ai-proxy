@@ -92,6 +92,11 @@ class TemplateHygieneTest {
 		Document emptyDoc = Jsoup.parse(emptyHtml);
 		assertDomHygiene(emptyDoc, "GET /");
 		assertThat(emptyHtml).contains("DSGVO-Standard");
+		Element pdfForm = emptyDoc.selectFirst("form[action=/analyze/pdf]");
+		assertThat(pdfForm).isNotNull();
+		assertThat(pdfForm.attr("enctype")).isEqualTo("multipart/form-data");
+		assertThat(pdfForm.selectFirst("#pdf-policy-select")).isNotNull();
+		assertThat(pdfForm.selectFirst("#pdf-file-input")).isNotNull();
 
 		// Analyze with XSS payload
 		mockMvc.perform(post("/analyze").session(session).param("text", input))

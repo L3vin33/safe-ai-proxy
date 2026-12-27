@@ -1,9 +1,12 @@
 package de.safeaiproxy.web;
 
+import de.safeaiproxy.application.AnalyzePdfResult;
+import de.safeaiproxy.application.AnalyzePdfUseCase;
 import de.safeaiproxy.application.AnalyzeTextUseCase;
 import de.safeaiproxy.application.DeleteSessionUseCase;
 import de.safeaiproxy.application.DetectionMode;
 import de.safeaiproxy.application.ManualSpanUpdateResult;
+import de.safeaiproxy.application.PdfExtractionException;
 import de.safeaiproxy.application.ProxySession;
 import de.safeaiproxy.application.RehydrateResponseUseCase;
 import de.safeaiproxy.application.ReviewAndPseudonymizeUseCase;
@@ -18,9 +21,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -30,9 +37,11 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
@@ -49,6 +58,9 @@ class WorkbenchControllerTest {
 
 	@MockitoBean
 	private AnalyzeTextUseCase analyzeTextUseCase;
+
+	@MockitoBean
+	private AnalyzePdfUseCase analyzePdfUseCase;
 
 	@MockitoBean
 	private ReviewAndPseudonymizeUseCase reviewAndPseudonymizeUseCase;
@@ -314,6 +326,118 @@ class WorkbenchControllerTest {
 				.doesNotContain(">IP_ADDRESS</option>")
 				.doesNotContain("INSURANCE_ID: 1")
 				.doesNotContain("IP_ADDRESS: 2");
+	}
+
+	@Test
+	void analyzesUploadedPdfWithPolicySelectionAndIgnoresUnknownPolicy() throws Exception {
+		UUID sessionId = UUID.randomUUID();
+		ProxySession session = new ProxySession(
+				sessionId,
+				"Max Mustermann",
+				PolicyProfile.HEALTHCARE_CUSTOMER_SERVICE,
+				DetectionMode.DEMO,
+				false,
+				List.of(),
+				List.of(),
+				null,
+				Map.of(),
+				Map.of(),
+				Instant.EPOCH,
+				10L,
+				0
+		);
+		byte[] payload = "%PDF-1.4".getBytes(StandardCharsets.UTF_8);
+		MockMultipartFile file = new MockMultipartFile(
+				"file",
+				"max-mustermann-gehaltsabrechnung-2026.pdf",
+				"application/pdf",
+				payload
+		);
+		when(analyzePdfUseCase.analyzePdf(null, payload, PolicyProfile.HEALTHCARE_CUSTOMER_SERVICE))
+				.thenReturn(new AnalyzePdfResult(session, false));
+		when(analyzePdfUseCase.analyzePdf(null, payload, PolicyProfile.GDPR_STANDARD))
+				.thenReturn(new AnalyzePdfResult(session, true));
+
+		MockHttpSession httpSession = new MockHttpSession();
+		MvcResult okResult = mockMvc.perform(multipart("/analyze/pdf")
+						.file(file)
+						.session(httpSession)
+						.param("policyProfile", "HEALTHCARE_CUSTOMER_SERVICE"))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/"))
+				.andExpect(flash().attributeExists("flashSuccess"))
+				.andReturn();
+		assertThat(httpSession.getAttribute(WorkbenchController.SESSION_ATTR_PROXY_ID))
+				.isEqualTo(sessionId.toString());
+		assertThat(okResult.getFlashMap().toString()).doesNotContain("max-mustermann");
+
+		// Unknown policy falls back safely to GDPR_STANDARD; truncation warning is surfaced
+		MockHttpSession secondSession = new MockHttpSession();
+		MvcResult truncatedResult = mockMvc.perform(multipart("/analyze/pdf")
+						.file(file)
+						.session(secondSession)
+						.param("policyProfile", "UNKNOWN_POLICY"))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/"))
+				.andExpect(flash().attribute("flashWarning", WorkbenchController.PDF_TRUNCATED_WARNING_DE))
+				.andReturn();
+
+		verify(analyzePdfUseCase).analyzePdf(null, payload, PolicyProfile.GDPR_STANDARD);
+		String renderedAfterRedirect = mockMvc.perform(get("/")
+						.session(secondSession)
+						.flashAttrs(truncatedResult.getFlashMap()))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString(StandardCharsets.UTF_8);
+		assertThat(renderedAfterRedirect).contains("50.000 Zeichen");
+	}
+
+	@Test
+	void mapsAllPdfErrorsAndOversizedUploadExceptionToGermanFlashWarning() throws Exception {
+		MockMultipartFile emptyFile = new MockMultipartFile("file", "empty.pdf", "application/pdf", new byte[0]);
+		mockMvc.perform(multipart("/analyze/pdf").file(emptyFile))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/"))
+				.andExpect(flash().attribute("flashWarning", WorkbenchController.PDF_EMPTY_MESSAGE_DE));
+
+		byte[] payload = "%PDF-1.4".getBytes(StandardCharsets.UTF_8);
+		MockMultipartFile file = new MockMultipartFile("file", "secret-doc.pdf", "application/pdf", payload);
+
+		for (Map.Entry<PdfExtractionException.Reason, String> entry : Map.of(
+				PdfExtractionException.Reason.EMPTY_FILE, WorkbenchController.PDF_EMPTY_MESSAGE_DE,
+				PdfExtractionException.Reason.FILE_TOO_LARGE, WorkbenchController.PDF_TOO_LARGE_MESSAGE_DE,
+				PdfExtractionException.Reason.TOO_MANY_PAGES, WorkbenchController.PDF_TOO_MANY_PAGES_MESSAGE_DE,
+				PdfExtractionException.Reason.ENCRYPTED, WorkbenchController.PDF_ENCRYPTED_MESSAGE_DE,
+				PdfExtractionException.Reason.INVALID_OR_CORRUPT, WorkbenchController.PDF_INVALID_MESSAGE_DE,
+				PdfExtractionException.Reason.NO_EXTRACTABLE_TEXT, WorkbenchController.PDF_NO_TEXT_MESSAGE_DE
+		).entrySet()) {
+			doThrow(new PdfExtractionException(entry.getKey()))
+					.when(analyzePdfUseCase).analyzePdf(null, payload, PolicyProfile.GDPR_STANDARD);
+			mockMvc.perform(multipart("/analyze/pdf").file(file))
+					.andExpect(status().is3xxRedirection())
+					.andExpect(redirectedUrl("/"))
+					.andExpect(flash().attribute("flashWarning", entry.getValue()));
+		}
+
+		// Verify MaxUploadSizeExceededException flash survives redirect and renders visibly on GET /
+		doThrow(new MaxUploadSizeExceededException(AnalyzePdfUseCase.MAX_FILE_SIZE_BYTES))
+				.when(analyzePdfUseCase).analyzePdf(null, payload, PolicyProfile.GDPR_STANDARD);
+		MockHttpSession session = new MockHttpSession();
+		MvcResult oversizedResult = mockMvc.perform(multipart("/analyze/pdf").file(file).session(session))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/"))
+				.andExpect(flash().attribute("flashWarning", WorkbenchController.PDF_TOO_LARGE_MESSAGE_DE))
+				.andReturn();
+
+		String renderedHtml = mockMvc.perform(get("/")
+						.session(session)
+						.flashAttrs(oversizedResult.getFlashMap()))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString(StandardCharsets.UTF_8);
+		assertThat(renderedHtml).contains(WorkbenchController.PDF_TOO_LARGE_MESSAGE_DE);
 	}
 
 	@Test
