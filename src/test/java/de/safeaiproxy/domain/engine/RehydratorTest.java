@@ -41,6 +41,21 @@ class RehydratorTest {
 	}
 
 	@Test
+	void toStringOmitsRehydratedTextAndPlaceholderTokens() {
+		RehydrationResult result = rehydrator.rehydrate(
+				"Antwort für [PERSON_1] und [EMAIL_99]",
+				Map.of("[PERSON_1]", "Clara Sonderfall")
+		);
+
+		assertThat(result.toString())
+				.contains("replacedCount=1")
+				.contains("unknownPlaceholderCount=1")
+				.doesNotContain("Clara Sonderfall")
+				.doesNotContain("[PERSON_1]")
+				.doesNotContain("[EMAIL_99]");
+	}
+
+	@Test
 	void rejectsNullInputs() {
 		assertThatThrownBy(() -> rehydrator.rehydrate(null, Map.of()))
 				.isInstanceOf(NullPointerException.class);

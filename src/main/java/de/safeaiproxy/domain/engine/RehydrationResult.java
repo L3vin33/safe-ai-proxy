@@ -27,4 +27,18 @@ public record RehydrationResult(
 		Objects.requireNonNull(unknownPlaceholders, "unknownPlaceholders must not be null");
 		unknownPlaceholders = List.copyOf(unknownPlaceholders);
 	}
+
+	/**
+	 * Formats strictly non-sensitive metadata to prevent accidental plaintext or placeholder leaks.
+	 *
+	 * @return metadata-only string representation
+	 */
+	@Override
+	public String toString() {
+		return "RehydrationResult{"
+				+ "rehydratedLength=" + rehydratedText.length()
+				+ ", replacedCount=" + replacedCount
+				+ ", unknownPlaceholderCount=" + unknownPlaceholders.size()
+				+ '}';
+	}
 }

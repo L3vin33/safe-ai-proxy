@@ -27,4 +27,20 @@ public record SpanViewItem(
 		int end,
 		boolean selected
 ) {
+	/**
+	 * Formats strictly non-sensitive metadata without {@code previewText}.
+	 *
+	 * @return metadata-only string representation
+	 */
+	@Override
+	public String toString() {
+		return "SpanViewItem{"
+				+ "index=" + index
+				+ ", entityType=" + entityType
+				+ ", source=" + source
+				+ ", start=" + start
+				+ ", end=" + end
+				+ ", selected=" + selected
+				+ '}';
+	}
 }

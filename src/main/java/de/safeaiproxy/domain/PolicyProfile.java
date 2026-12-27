@@ -11,6 +11,7 @@ import java.util.Set;
 public enum PolicyProfile {
 	GDPR_STANDARD(
 			"DSGVO-Standard",
+			"Ausgewogener Schutz für Alltagstexte, E-Mails und Dokumente (8 Entitätstypen).",
 			EnumSet.of(
 					EntityType.PERSON,
 					EntityType.ORGANIZATION,
@@ -25,11 +26,13 @@ public enum PolicyProfile {
 	),
 	HEALTHCARE_CUSTOMER_SERVICE(
 			"Gesundheitsdaten / Kundenservice",
+			"Alle 9 Entitätstypen inkl. Versicherten-Nr. mit strengerer KI-Erkennungsschwelle.",
 			EnumSet.allOf(EntityType.class),
 			0.55
 	),
 	DEV_LOGS(
 			"Dev / Logs",
+			"Fokus auf Tokens, IPs und direkte Kontaktdaten ohne Organisations-/Orts-Fehlalarme.",
 			EnumSet.of(
 					EntityType.SECRET,
 					EntityType.IP_ADDRESS,
@@ -42,11 +45,13 @@ public enum PolicyProfile {
 	);
 
 	private final String displayNameDe;
+	private final String descriptionDe;
 	private final Set<EntityType> enabledTypes;
 	private final double minLlmConfidence;
 
-	PolicyProfile(String displayNameDe, Set<EntityType> enabledTypes, double minLlmConfidence) {
+	PolicyProfile(String displayNameDe, String descriptionDe, Set<EntityType> enabledTypes, double minLlmConfidence) {
 		this.displayNameDe = displayNameDe;
+		this.descriptionDe = descriptionDe;
 		this.enabledTypes = Collections.unmodifiableSet(EnumSet.copyOf(enabledTypes));
 		this.minLlmConfidence = minLlmConfidence;
 	}
@@ -58,6 +63,15 @@ public enum PolicyProfile {
 	 */
 	public String displayNameDe() {
 		return displayNameDe;
+	}
+
+	/**
+	 * Returns a concise German description explaining the profile's scope.
+	 *
+	 * @return German profile description
+	 */
+	public String descriptionDe() {
+		return descriptionDe;
 	}
 
 	/**

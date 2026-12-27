@@ -32,4 +32,18 @@ public record PseudonymizationResult(
 		countsCopy.putAll(entityCounts);
 		entityCounts = Collections.unmodifiableMap(countsCopy);
 	}
+
+	/**
+	 * Formats strictly non-sensitive metadata to prevent accidental plaintext or mapping leaks.
+	 *
+	 * @return metadata-only string representation
+	 */
+	@Override
+	public String toString() {
+		return "PseudonymizationResult{"
+				+ "pseudonymizedLength=" + pseudonymizedText.length()
+				+ ", placeholderCount=" + placeholderToOriginal.size()
+				+ ", entityCounts=" + entityCounts
+				+ '}';
+	}
 }

@@ -39,3 +39,8 @@ out/
 ### macOS & Local Env ###
 .DS_Store
 .env
+
+### Local H2 Audit DB ###
+data/
+*.mv.db
+*.trace.db

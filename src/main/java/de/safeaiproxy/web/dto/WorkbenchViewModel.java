@@ -54,4 +54,23 @@ public record WorkbenchViewModel(
 				null
 		);
 	}
+
+	/**
+	 * Formats strictly non-sensitive metadata to prevent accidental plaintext leaks in logs.
+	 *
+	 * @return metadata-only string representation
+	 */
+	@Override
+	public String toString() {
+		return "WorkbenchViewModel{"
+				+ "activePolicy=" + activePolicy
+				+ ", hasSession=" + hasSession
+				+ ", detectionMode=" + detectionMode
+				+ ", ollamaDegraded=" + ollamaDegraded
+				+ ", spanCount=" + (spans == null ? 0 : spans.size())
+				+ ", hasPseudonymizedText=" + (pseudonymizedText != null)
+				+ ", placeholderCount=" + placeholderCount
+				+ ", hasRehydrationResult=" + (rehydrationResult != null)
+				+ '}';
+	}
 }

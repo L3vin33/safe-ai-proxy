@@ -44,6 +44,7 @@ class PolicyProfileTest {
 	void exposesGermanLabelsUnmodifiableSetsAndNullSafeSupports() {
 		for (PolicyProfile profile : PolicyProfile.values()) {
 			assertThat(profile.displayNameDe()).isNotBlank();
+			assertThat(profile.descriptionDe()).isNotBlank();
 			assertThat(profile.supports(null)).isFalse();
 			assertThatThrownBy(() -> profile.enabledTypes().add(EntityType.INSURANCE_ID))
 					.isInstanceOf(UnsupportedOperationException.class);

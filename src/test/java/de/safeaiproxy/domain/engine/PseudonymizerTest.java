@@ -151,6 +151,21 @@ class PseudonymizerTest {
 				.isInstanceOf(IllegalArgumentException.class);
 	}
 
+	@Test
+	void toStringOmitsPlaintextPseudonymsAndMappings() {
+		String text = "Kunde Max Sonderfall";
+		PseudonymizationResult result = pseudonymizer.pseudonymize(
+				text,
+				List.of(span(text, "Max Sonderfall", EntityType.PERSON))
+		);
+
+		assertThat(result.toString())
+				.contains("placeholderCount=1")
+				.doesNotContain("Max Sonderfall")
+				.doesNotContain("Sonderfall")
+				.doesNotContain("[PERSON_1]");
+	}
+
 	private static TextSpan span(String text, String value, EntityType type) {
 		int start = text.indexOf(value);
 		return new TextSpan(start, start + value.length(), type, DetectionSource.DETERMINISTIC);
