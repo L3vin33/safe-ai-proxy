@@ -29,7 +29,9 @@ class DeleteSessionUseCaseTest {
 				null,
 				Map.of(),
 				Map.of(),
-				Instant.EPOCH
+				Instant.EPOCH,
+				null,
+				0
 		));
 
 		SessionStore store = new SessionStore() {

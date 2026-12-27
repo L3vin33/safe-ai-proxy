@@ -76,9 +76,17 @@ public class SafeAiProxyConfig {
 			LlmEntityDetector llmEntityDetector,
 			SessionStore sessionStore,
 			SpanMerger spanMerger,
+			AuditLogRepository auditLogRepository,
 			Clock systemClock
 	) {
-		return new AnalyzeTextUseCase(deterministicPipeline, llmEntityDetector, sessionStore, spanMerger, systemClock);
+		return new AnalyzeTextUseCase(
+				deterministicPipeline,
+				llmEntityDetector,
+				sessionStore,
+				spanMerger,
+				auditLogRepository,
+				systemClock
+		);
 	}
 
 	@Bean
@@ -86,9 +94,16 @@ public class SafeAiProxyConfig {
 			SessionStore sessionStore,
 			SpanMerger spanMerger,
 			Pseudonymizer pseudonymizer,
+			AuditLogRepository auditLogRepository,
 			Clock systemClock
 	) {
-		return new ReviewAndPseudonymizeUseCase(sessionStore, spanMerger, pseudonymizer, systemClock);
+		return new ReviewAndPseudonymizeUseCase(
+				sessionStore,
+				spanMerger,
+				pseudonymizer,
+				auditLogRepository,
+				systemClock
+		);
 	}
 
 	@Bean

@@ -36,12 +36,16 @@ class ProxySessionTest {
 				secretPseudo,
 				Map.of("[PERSON_1]", secretOriginal),
 				Map.of(EntityType.PERSON, 1),
-				now
+				now,
+				42L,
+				2
 		);
 
 		String formatted = session.toString();
 		assertThat(formatted)
 				.contains(id.toString())
+				.contains("auditRecordId=42")
+				.contains("manualAddedCount=2")
 				.contains("detectedSpanCount=1")
 				.contains("activeSpanCount=1")
 				.contains("placeholderCount=1")
@@ -67,7 +71,9 @@ class ProxySessionTest {
 				null,
 				mapping,
 				null,
-				Instant.EPOCH
+				Instant.EPOCH,
+				null,
+				0
 		);
 
 		spans.add(new TextSpan(0, 5, EntityType.PERSON, DetectionSource.LLM));

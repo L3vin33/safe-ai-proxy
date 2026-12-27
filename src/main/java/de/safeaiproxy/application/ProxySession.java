@@ -25,6 +25,8 @@ import java.util.UUID;
  * @param placeholderToOriginal mapping of placeholders to canonical original values (RAM-only)
  * @param entityCounts counts per entity type from the latest pseudonymization
  * @param lastAccessedAt timestamp of last read or write access
+ * @param auditRecordId opaque identifier of the linked metadata-only audit log entry (nullable)
+ * @param manualAddedCount cumulative count of newly added effective {@code MANUAL} spans in this analysis turn
  */
 public record ProxySession(
 		UUID id,
@@ -37,7 +39,9 @@ public record ProxySession(
 		String pseudonymizedText,
 		Map<String, String> placeholderToOriginal,
 		Map<EntityType, Integer> entityCounts,
-		Instant lastAccessedAt
+		Instant lastAccessedAt,
+		Long auditRecordId,
+		int manualAddedCount
 ) {
 	public ProxySession {
 		Objects.requireNonNull(id, "id must not be null");
@@ -45,6 +49,9 @@ public record ProxySession(
 		Objects.requireNonNull(policyProfile, "policyProfile must not be null");
 		Objects.requireNonNull(detectionMode, "detectionMode must not be null");
 		Objects.requireNonNull(lastAccessedAt, "lastAccessedAt must not be null");
+		if (manualAddedCount < 0) {
+			throw new IllegalArgumentException("manualAddedCount must be >= 0");
+		}
 		detectedSpans = detectedSpans == null ? List.of() : List.copyOf(detectedSpans);
 		activeSpans = activeSpans == null ? List.of() : List.copyOf(activeSpans);
 		placeholderToOriginal = placeholderToOriginal == null ? Map.of() : Map.copyOf(placeholderToOriginal);
@@ -69,19 +76,26 @@ public record ProxySession(
 				pseudonymizedText,
 				placeholderToOriginal,
 				entityCounts,
-				timestamp
+				timestamp,
+				auditRecordId,
+				manualAddedCount
 		);
 	}
 
 	/**
-	 * Returns a copy with updated detected spans, resetting any prior pseudonymized output
-	 * while preserving existing placeholder mappings for multi-turn consistency.
+	 * Returns a copy with updated detected spans and manual-added count, resetting any prior
+	 * pseudonymized output while preserving existing placeholder mappings for multi-turn consistency.
 	 *
 	 * @param newDetectedSpans updated merged span list
+	 * @param newManualAddedCount updated cumulative manual-added count
 	 * @param timestamp new access timestamp
 	 * @return updated session copy
 	 */
-	public ProxySession withDetectedSpans(List<TextSpan> newDetectedSpans, Instant timestamp) {
+	public ProxySession withDetectedSpans(
+			List<TextSpan> newDetectedSpans,
+			int newManualAddedCount,
+			Instant timestamp
+	) {
 		return new ProxySession(
 				id,
 				originalText,
@@ -93,7 +107,9 @@ public record ProxySession(
 				null,
 				placeholderToOriginal,
 				Map.of(),
-				timestamp
+				timestamp,
+				auditRecordId,
+				newManualAddedCount
 		);
 	}
 
@@ -125,7 +141,9 @@ public record ProxySession(
 				newPseudonymizedText,
 				newPlaceholderToOriginal,
 				newEntityCounts,
-				timestamp
+				timestamp,
+				auditRecordId,
+				manualAddedCount
 		);
 	}
 
@@ -138,11 +156,13 @@ public record ProxySession(
 	public String toString() {
 		return "ProxySession{"
 				+ "id=" + id
+				+ ", auditRecordId=" + auditRecordId
 				+ ", policyProfile=" + policyProfile
 				+ ", detectionMode=" + detectionMode
 				+ ", ollamaDegraded=" + ollamaDegraded
 				+ ", detectedSpanCount=" + detectedSpans.size()
 				+ ", activeSpanCount=" + activeSpans.size()
+				+ ", manualAddedCount=" + manualAddedCount
 				+ ", placeholderCount=" + placeholderToOriginal.size()
 				+ ", lastAccessedAt=" + lastAccessedAt
 				+ '}';

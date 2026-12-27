@@ -196,7 +196,9 @@ class InMemorySessionStoreTest {
 				null,
 				Map.of(),
 				Map.of(),
-				now
+				now,
+				null,
+				0
 		);
 	}
 

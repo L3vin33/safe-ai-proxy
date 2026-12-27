@@ -96,7 +96,9 @@ class WorkbenchControllerTest {
 				null,
 				Map.of(),
 				Map.of(),
-				Instant.EPOCH
+				Instant.EPOCH,
+				1L,
+				0
 		);
 		when(analyzeTextUseCase.analyze(null, plaintext, PolicyProfile.GDPR_STANDARD)).thenReturn(created);
 
@@ -126,7 +128,9 @@ class WorkbenchControllerTest {
 				null,
 				Map.of(),
 				Map.of(),
-				Instant.EPOCH
+				Instant.EPOCH,
+				2L,
+				0
 		);
 		when(reviewAndPseudonymizeUseCase.findSession(sessionId)).thenReturn(Optional.of(degraded));
 
@@ -189,7 +193,9 @@ class WorkbenchControllerTest {
 				"[PERSON_1]",
 				Map.of("[PERSON_1]", "Test"),
 				Map.of(EntityType.PERSON, 1),
-				Instant.EPOCH
+				Instant.EPOCH,
+				3L,
+				0
 		);
 		when(reviewAndPseudonymizeUseCase.addManualSpans(sessionId, "Missing", EntityType.PERSON, true))
 				.thenReturn(new ManualSpanUpdateResult(session, 0));
@@ -228,7 +234,9 @@ class WorkbenchControllerTest {
 				"[PERSON_1]",
 				Map.of("[PERSON_1]", "Erika Beispiel"),
 				Map.of(EntityType.PERSON, 1),
-				Instant.EPOCH
+				Instant.EPOCH,
+				4L,
+				0
 		);
 		RehydrationResult rehydrationResult = new RehydrationResult(
 				"Hallo Erika Beispiel und [PERSON_99]",

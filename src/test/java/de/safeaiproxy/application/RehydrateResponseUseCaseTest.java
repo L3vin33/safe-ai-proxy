@@ -33,7 +33,9 @@ class RehydrateResponseUseCaseTest {
 				"[PERSON_1]",
 				Map.of("[PERSON_1]", "Max Mustermann"),
 				Map.of(EntityType.PERSON, 1),
-				Instant.EPOCH
+				Instant.EPOCH,
+				null,
+				0
 		));
 
 		SessionStore store = mapStore(map);
