@@ -27,3 +27,6 @@ jobs:
 
       - name: Run checks and build executable JAR
         run: ./gradlew check bootJar --no-daemon
+
+      - name: Run test suite in demo profile
+        run: SPRING_PROFILES_ACTIVE=demo ./gradlew test --rerun-tasks --no-daemon
