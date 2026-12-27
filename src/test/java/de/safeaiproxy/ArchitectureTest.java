@@ -28,6 +28,25 @@ class ArchitectureTest {
 			.that().resideInAPackage("de.safeaiproxy.domain..")
 			.should().dependOnClassesThat().resideInAnyPackage(
 					"java.sql..",
+					"javax.sql..",
+					"java.net.http.."
+			);
+
+	@ArchTest
+	static final ArchRule applicationDependsOnlyOnApplicationDomainAndCoreJava = classes()
+			.that().resideInAPackage("de.safeaiproxy.application..")
+			.should().onlyDependOnClassesThat().resideInAnyPackage(
+					"de.safeaiproxy.application..",
+					"de.safeaiproxy.domain..",
+					"java.."
+			);
+
+	@ArchTest
+	static final ArchRule applicationDoesNotDependOnForbiddenJdkPackages = noClasses()
+			.that().resideInAPackage("de.safeaiproxy.application..")
+			.should().dependOnClassesThat().resideInAnyPackage(
+					"java.sql..",
+					"javax.sql..",
 					"java.net.http.."
 			);
 
@@ -37,17 +56,7 @@ class ArchitectureTest {
 			.should().beFreeOfCycles();
 
 	@ArchTest
-	static final ArchRule applicationDoesNotDependOnInfrastructureOrWeb = noClasses()
-			.that().resideInAPackage("..application..")
-			.should().dependOnClassesThat().resideInAnyPackage(
-					"..infrastructure..",
-					"..web.."
-			)
-			.allowEmptyShould(true);
-
-	@ArchTest
 	static final ArchRule webDoesNotDependOnInfrastructure = noClasses()
-			.that().resideInAPackage("..web..")
-			.should().dependOnClassesThat().resideInAPackage("..infrastructure..")
-			.allowEmptyShould(true);
+			.that().resideInAPackage("de.safeaiproxy.web..")
+			.should().dependOnClassesThat().resideInAPackage("de.safeaiproxy.infrastructure..");
 }
