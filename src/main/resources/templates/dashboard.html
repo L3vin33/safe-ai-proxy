@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="de" data-bs-theme="light" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('SafeAIProxy — Metrik-Dashboard')}"></head>
+<body class="bg-body">
+
+<nav th:replace="~{layout :: navbar(null)}"></nav>
+
+<main class="container py-4">
+	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+		<div>
+			<h1 class="h3 mb-1">Zero-Plaintext Metrik-Dashboard</h1>
+			<p class="text-body-secondary mb-0">
+				Schreibgeschützte Übersicht auf Basis anonymisierter Lauf-Metadaten (ohne Klartext, Originalwerte oder Pseudonyme).
+			</p>
+		</div>
+		<a class="btn btn-outline-primary btn-sm" th:href="@{/}">Zur Workbench</a>
+	</div>
+
+	<!-- Optionale SSR-Filter -->
+	<section class="card shadow-sm mb-4">
+		<div class="card-body">
+			<form th:action="@{/dashboard}" method="get" class="row g-3 align-items-end">
+				<div class="col-md-5">
+					<label for="filter-policy" class="form-label small fw-medium">Policy-Profil</label>
+					<select id="filter-policy" name="policy" class="form-select">
+						<option value="" th:selected="${vm.selectedPolicyName.isEmpty()}">Alle Profile</option>
+						<option th:each="profile : ${policyProfiles}"
+								th:value="${profile.name()}"
+								th:selected="${vm.selectedPolicyName == profile.name()}"
+								th:text="${profile.displayNameDe()}"></option>
+					</select>
+				</div>
+				<div class="col-md-4">
+					<label for="filter-mode" class="form-label small fw-medium">Erkennungsmodus</label>
+					<select id="filter-mode" name="mode" class="form-select">
+						<option value="" th:selected="${vm.selectedModeName.isEmpty()}">Alle Modi</option>
+						<option th:each="mode : ${detectionModes}"
+								th:value="${mode.name()}"
+								th:selected="${vm.selectedModeName == mode.name()}"
+								th:text="${mode.displayNameDe()}"></option>
+					</select>
+				</div>
+				<div class="col-md-3 d-flex gap-2">
+					<button type="submit" class="btn btn-primary flex-grow-1">Filtern</button>
+					<a th:if="${vm.filterActive}" th:href="@{/dashboard}" class="btn btn-outline-secondary">Alle</a>
+				</div>
+			</form>
+		</div>
+	</section>
+
+	<!-- Empty State -->
+	<section th:if="${vm.totalRuns == 0}" class="card shadow-sm mb-4">
+		<div class="card-body text-center py-5">
+			<h2 class="h5 mb-2">Noch keine Audit-Einträge vorhanden</h2>
+			<p class="text-body-secondary mb-3"
+			   th:text="${vm.filterActive} ? 'Für die gewählte Filterkombination liegen keine Durchläufe vor.' : 'Starten Sie eine Textanalyse in der Workbench, um anonymisierte Kennzahlen zu erfassen.'"></p>
+			<a th:if="${vm.filterActive}" th:href="@{/dashboard}" class="btn btn-outline-secondary me-2">Filter zurücksetzen</a>
+			<a th:href="@{/}" class="btn btn-primary">Zur Workbench</a>
+		</div>
+	</section>
+
+	<!-- KPI-Karten -->
+	<section th:if="${vm.totalRuns > 0}" class="row row-cols-2 row-cols-lg-4 g-3 mb-4">
+		<div class="col">
+			<div class="card shadow-sm h-100">
+				<div class="card-body">
+					<div class="small text-body-secondary mb-1">Durchläufe gesamt</div>
+					<div class="display-6 fw-semibold mb-0" th:text="${vm.totalRuns}">0</div>
+				</div>
+			</div>
+		</div>
+		<div class="col">
+			<div class="card shadow-sm h-100">
+				<div class="card-body">
+					<div class="small text-body-secondary mb-1">Erkannte Entitäten</div>
+					<div class="display-6 fw-semibold mb-0" th:text="${vm.totalDetectedEntities}">0</div>
+				</div>
+			</div>
+		</div>
+		<div class="col">
+			<div class="card shadow-sm h-100">
+				<div class="card-body">
+					<div class="small text-body-secondary mb-1">Manuelle Korrekturen</div>
+					<div class="display-6 fw-semibold mb-0" th:text="${vm.totalManualEdits}">0</div>
+				</div>
+			</div>
+		</div>
+		<div class="col">
+			<div class="card shadow-sm h-100">
+				<div class="card-body">
+					<div class="small text-body-secondary mb-1">Ø Erkennungsdauer</div>
+					<div class="display-6 fw-semibold mb-0" th:text="${vm.averageDurationMsDe}">0,0 ms</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- Verteilungen -->
+	<section th:if="${vm.totalRuns > 0}" class="row g-4 mb-4">
+		<div class="col-lg-6">
+			<div class="card shadow-sm h-100">
+				<div class="card-header">
+					<h2 class="h6 mb-0">Erkannte Entitäten nach Typ</h2>
+				</div>
+				<div class="card-body">
+					<div class="mb-3" th:each="bar : ${vm.entityTypeBars}">
+						<div class="d-flex justify-content-between small mb-1">
+							<span th:text="${bar.labelDe}">Person</span>
+							<span class="text-body-secondary" th:text="${bar.count} + ' (' + ${bar.percentage} + ' %)'">0 (0 %)</span>
+						</div>
+						<div class="progress sap-progress">
+							<div class="progress-bar bg-primary"
+								 role="progressbar"
+								 th:classappend="'sap-w-' + ${bar.widthStep}"
+								 th:attr="aria-valuenow=${bar.percentage},aria-valuemin=0,aria-valuemax=100,aria-label=${bar.labelDe}"></div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<div class="col-lg-6 d-flex flex-column gap-4">
+			<div class="card shadow-sm">
+				<div class="card-header">
+					<h2 class="h6 mb-0">Verteilung nach Erkennungsmodus</h2>
+				</div>
+				<div class="card-body">
+					<div class="mb-3" th:each="bar : ${vm.detectionModeBars}">
+						<div class="d-flex justify-content-between small mb-1">
+							<span th:text="${bar.labelDe}">Demo-Modus</span>
+							<span class="text-body-secondary" th:text="${bar.count} + ' (' + ${bar.percentage} + ' %)'">0 (0 %)</span>
+						</div>
+						<div class="progress sap-progress">
+							<div class="progress-bar bg-info"
+								 role="progressbar"
+								 th:classappend="'sap-w-' + ${bar.widthStep}"
+								 th:attr="aria-valuenow=${bar.percentage},aria-valuemin=0,aria-valuemax=100,aria-label=${bar.labelDe}"></div>
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<div class="card shadow-sm flex-grow-1">
+				<div class="card-header">
+					<h2 class="h6 mb-0">Verteilung nach Policy-Profil</h2>
+				</div>
+				<div class="card-body">
+					<div class="mb-3" th:each="bar : ${vm.policyProfileBars}">
+						<div class="d-flex justify-content-between small mb-1">
+							<span th:text="${bar.labelDe}">DSGVO-Standard</span>
+							<span class="text-body-secondary" th:text="${bar.count} + ' (' + ${bar.percentage} + ' %)'">0 (0 %)</span>
+						</div>
+						<div class="progress sap-progress">
+							<div class="progress-bar bg-success"
+								 role="progressbar"
+								 th:classappend="'sap-w-' + ${bar.widthStep}"
+								 th:attr="aria-valuenow=${bar.percentage},aria-valuemin=0,aria-valuemax=100,aria-label=${bar.labelDe}"></div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- Letzte Audit-Einträge (rein Metadaten) -->
+	<section th:if="${!vm.recentEntries.isEmpty()}" class="card shadow-sm">
+		<div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+			<h2 class="h6 mb-0">Letzte Audit-Einträge (max. 25, nur Metadaten)</h2>
+			<span class="badge text-bg-secondary">Schreibgeschützt</span>
+		</div>
+		<div class="table-responsive">
+			<table class="table table-hover align-middle mb-0">
+				<thead>
+				<tr>
+					<th scope="col">Zeitstempel</th>
+					<th scope="col">Policy-Profil</th>
+					<th scope="col">Modus</th>
+					<th scope="col">Quelle</th>
+					<th scope="col" class="text-end">Zeichen</th>
+					<th scope="col" class="text-end">Entitäten</th>
+					<th scope="col" class="text-end">Korrekturen</th>
+					<th scope="col" class="text-end">Dauer (ms)</th>
+				</tr>
+				</thead>
+				<tbody>
+				<tr th:each="row : ${vm.recentEntries}">
+					<td class="sap-offset-col" th:text="${row.createdAtUtcDe}">27.12.2026 12:00:00 UTC</td>
+					<td th:text="${row.policyLabelDe}">DSGVO-Standard</td>
+					<td><span class="badge text-bg-light border text-body" th:text="${row.modeLabelDe}">Demo-Modus</span></td>
+					<td th:text="${row.sourceLabelDe}">Text</td>
+					<td class="text-end" th:text="${row.inputCharCount}">0</td>
+					<td class="text-end" th:text="${row.detectedEntityCount}">0</td>
+					<td class="text-end" th:text="${row.manualEditsCount}">0</td>
+					<td class="text-end" th:text="${row.durationMs}">0</td>
+				</tr>
+				</tbody>
+			</table>
+		</div>
+	</section>
+</main>
+
+<footer th:replace="~{layout :: footer}"></footer>
+
+</body>
+</html>

@@ -60,3 +60,29 @@
 	border-color: var(--bs-primary) !important;
 	box-shadow: 0 0 0 1px var(--bs-primary);
 }
+
+.sap-progress {
+	height: 0.65rem;
+}
+
+.sap-w-0 { width: 0%; }
+.sap-w-5 { width: 5%; }
+.sap-w-10 { width: 10%; }
+.sap-w-15 { width: 15%; }
+.sap-w-20 { width: 20%; }
+.sap-w-25 { width: 25%; }
+.sap-w-30 { width: 30%; }
+.sap-w-35 { width: 35%; }
+.sap-w-40 { width: 40%; }
+.sap-w-45 { width: 45%; }
+.sap-w-50 { width: 50%; }
+.sap-w-55 { width: 55%; }
+.sap-w-60 { width: 60%; }
+.sap-w-65 { width: 65%; }
+.sap-w-70 { width: 70%; }
+.sap-w-75 { width: 75%; }
+.sap-w-80 { width: 80%; }
+.sap-w-85 { width: 85%; }
+.sap-w-90 { width: 90%; }
+.sap-w-95 { width: 95%; }
+.sap-w-100 { width: 100%; }

@@ -15,6 +15,14 @@
 			<span class="brand-dot" aria-hidden="true"></span>
 			<span>SafeAIProxy</span>
 		</a>
+		<ul class="navbar-nav flex-row gap-3 me-auto ms-3">
+			<li class="nav-item">
+				<a class="nav-link py-1" th:href="@{/}">Workbench</a>
+			</li>
+			<li class="nav-item">
+				<a class="nav-link py-1" th:href="@{/dashboard}">Dashboard</a>
+			</li>
+		</ul>
 		<div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
 			<span class="badge text-bg-secondary"
 				  th:if="${vm != null}"

@@ -149,6 +149,27 @@ class TemplateHygieneTest {
 				.doesNotContain("<script>alert('xss')</script>");
 	}
 
+	@Test
+	void renderedDashboardMeetsStrictDomHygiene() throws Exception {
+		String dashboardHtml = mockMvc.perform(get("/dashboard"))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString(StandardCharsets.UTF_8);
+		assertDomHygiene(Jsoup.parse(dashboardHtml), "GET /dashboard");
+		assertThat(dashboardHtml)
+				.contains("Zero-Plaintext Metrik-Dashboard")
+				.contains("Workbench")
+				.contains("Dashboard");
+
+		String filteredHtml = mockMvc.perform(get("/dashboard").param("policy", "GDPR_STANDARD"))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString(StandardCharsets.UTF_8);
+		assertDomHygiene(Jsoup.parse(filteredHtml), "GET /dashboard?policy=GDPR_STANDARD");
+	}
+
 	private static void assertDomHygiene(Document doc, String sourceLabel) {
 		for (Element script : doc.select("script")) {
 			assertThat(script.data().trim())
