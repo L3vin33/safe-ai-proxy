@@ -56,8 +56,27 @@ public final class AnalyzeTextUseCase {
 	 * @return stored {@link ProxySession} ready for human-in-the-loop review
 	 */
 	public ProxySession analyze(UUID existingSessionId, String text, PolicyProfile policyProfile) {
+		return analyze(existingSessionId, text, policyProfile, AuditSourceType.TEXT);
+	}
+
+	/**
+	 * Analyzes {@code text} under {@code policyProfile} and persists metadata under {@code sourceType}.
+	 *
+	 * @param existingSessionId optional existing session ID (nullable)
+	 * @param text input text to analyze
+	 * @param policyProfile active policy profile
+	 * @param sourceType input source type recorded in the zero-plaintext audit log
+	 * @return stored {@link ProxySession} ready for human-in-the-loop review
+	 */
+	public ProxySession analyze(
+			UUID existingSessionId,
+			String text,
+			PolicyProfile policyProfile,
+			AuditSourceType sourceType
+	) {
 		Objects.requireNonNull(text, "text must not be null");
 		Objects.requireNonNull(policyProfile, "policyProfile must not be null");
+		Objects.requireNonNull(sourceType, "sourceType must not be null");
 
 		Optional<ProxySession> existing = existingSessionId == null
 				? Optional.empty()
@@ -92,7 +111,7 @@ public final class AnalyzeTextUseCase {
 				finishedAt,
 				policyProfile,
 				llmResult.mode(),
-				AuditSourceType.TEXT,
+				sourceType,
 				text.length(),
 				merged.size(),
 				0,

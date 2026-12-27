@@ -1,10 +1,12 @@
 package de.safeaiproxy.infrastructure.config;
 
+import de.safeaiproxy.application.AnalyzePdfUseCase;
 import de.safeaiproxy.application.AnalyzeTextUseCase;
 import de.safeaiproxy.application.AuditLogRepository;
 import de.safeaiproxy.application.DeleteSessionUseCase;
 import de.safeaiproxy.application.GetDashboardMetricsUseCase;
 import de.safeaiproxy.application.LlmEntityDetector;
+import de.safeaiproxy.application.PdfTextExtractor;
 import de.safeaiproxy.application.RehydrateResponseUseCase;
 import de.safeaiproxy.application.ReviewAndPseudonymizeUseCase;
 import de.safeaiproxy.application.SessionStore;
@@ -87,6 +89,14 @@ public class SafeAiProxyConfig {
 				auditLogRepository,
 				systemClock
 		);
+	}
+
+	@Bean
+	public AnalyzePdfUseCase analyzePdfUseCase(
+			PdfTextExtractor pdfTextExtractor,
+			AnalyzeTextUseCase analyzeTextUseCase
+	) {
+		return new AnalyzePdfUseCase(pdfTextExtractor, analyzeTextUseCase);
 	}
 
 	@Bean
