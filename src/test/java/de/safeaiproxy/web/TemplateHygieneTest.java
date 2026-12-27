@@ -178,6 +178,31 @@ class TemplateHygieneTest {
 		assertDomHygiene(Jsoup.parse(filteredHtml), "GET /dashboard?policy=GDPR_STANDARD");
 	}
 
+	@Test
+	void renderedEvalViewMeetsStrictDomHygiene() throws Exception {
+		String overviewHtml = mockMvc.perform(get("/eval"))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString(StandardCharsets.UTF_8);
+		assertDomHygiene(Jsoup.parse(overviewHtml), "GET /eval");
+		assertThat(overviewHtml)
+				.contains("Evaluation: Java-only vs. Hybrid")
+				.contains("Evaluation starten")
+				.contains("Evaluation");
+
+		String resultHtml = mockMvc.perform(post("/eval/run"))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString(StandardCharsets.UTF_8);
+		assertDomHygiene(Jsoup.parse(resultHtml), "POST /eval/run");
+		assertThat(resultHtml)
+				.contains("Strict Exact Match")
+				.contains("1:1 Overlap-Match")
+				.contains("Demo-Modus");
+	}
+
 	private static void assertDomHygiene(Document doc, String sourceLabel) {
 		for (Element script : doc.select("script")) {
 			assertThat(script.data().trim())

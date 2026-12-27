@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="de" data-bs-theme="light" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('SafeAIProxy — Evaluation')}"></head>
+<body class="bg-body">
+
+<nav th:replace="~{layout :: navbar(null)}"></nav>
+
+<main class="container py-4">
+	<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
+		<div>
+			<h1 class="h3 mb-1">Evaluation: Java-only vs. Hybrid</h1>
+			<p class="text-body-secondary mb-0">
+				Vergleicht die rein deterministische Erkennung mit dem Hybrid-Verfahren (Java + aktives LLM / Demo-Mock)
+				auf einem rein synthetischen, PII-freien Benchmark-Datensatz.
+			</p>
+		</div>
+		<a class="btn btn-outline-primary btn-sm" th:href="@{/}">Zur Workbench</a>
+	</div>
+
+	<!-- Start-Formular -->
+	<section class="card shadow-sm mb-4">
+		<div class="card-body">
+			<form th:action="@{/eval/run}" method="post" class="row g-3 align-items-end">
+				<div class="col-md-6">
+					<label for="eval-policy-select" class="form-label small fw-medium">Policy-Profil für Auswertung</label>
+					<select id="eval-policy-select" name="policyProfile" class="form-select">
+						<option th:each="profile : ${policyProfiles}"
+								th:value="${profile.name()}"
+								th:selected="${profile == vm.selectedPolicy}"
+								th:text="${profile.displayNameDe()}"></option>
+					</select>
+				</div>
+				<div class="col-md-3">
+					<span class="small text-body-secondary d-block mb-1">Benchmark-Umfang</span>
+					<span class="badge text-bg-secondary" th:text="${vm.caseCount} + ' synthetische Szenarien'">11 synthetische Szenarien</span>
+				</div>
+				<div class="col-md-3">
+					<button type="submit" class="btn btn-primary w-100">Evaluation starten</button>
+				</div>
+			</form>
+			<p class="small text-body-secondary mt-3 mb-0">
+				Hinweis: Eval-Läufe sind rein in-memory und erzeugen keine Einträge im Zero-Plaintext-Audit-Log.
+			</p>
+		</div>
+	</section>
+
+	<!-- Empty State -->
+	<section th:if="${!vm.hasResult}" class="card shadow-sm mb-4">
+		<div class="card-body text-center py-5">
+			<h2 class="h5 mb-2">Bereit für den Vergleichslauf</h2>
+			<p class="text-body-secondary mb-0">
+				Wählen Sie ein Policy-Profil und starten Sie die Evaluation, um Strict Exact Match und 1:1 Overlap-Match auszuwerten.
+			</p>
+		</div>
+	</section>
+
+	<!-- Ergebnis -->
+	<div th:if="${vm.hasResult}">
+		<div th:if="${vm.ollamaDegraded}" class="alert alert-warning d-flex align-items-start gap-2" role="alert">
+			<strong class="text-nowrap">Hinweis:</strong>
+			<span>Ollama nicht erreichbar – Hybrid-Lauf lief im deterministischen Fallback (Short-Circuit aktiv).</span>
+		</div>
+
+		<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+			<span class="badge text-bg-secondary" th:text="${vm.selectedPolicyLabelDe}">Gesundheitsdaten / Kundenservice</span>
+			<span class="badge"
+				  th:classappend="${vm.ollamaDegraded} ? 'text-bg-warning' : (${vm.hybridMode.name() == 'DEMO'} ? 'text-bg-info' : 'text-bg-success')"
+				  th:text="${vm.hybridModeLabelDe}">Demo-Modus</span>
+			<span class="badge text-bg-light border text-body"
+				  th:text="${vm.caseCount} + ' Fälle · ' + ${vm.groundTruthSpanCount} + ' Ziel-Spans'">11 Fälle</span>
+			<span class="badge text-bg-light border text-body"
+				  th:text="'Java-only: ' + ${vm.javaOnlyDurationMs} + ' ms · Hybrid: ' + ${vm.hybridDurationMs} + ' ms'">0 ms</span>
+		</div>
+
+		<!-- Hauptmetrik: Strict Exact Match -->
+		<section class="card shadow-sm mb-4">
+			<div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+				<h2 class="h6 mb-0">Hauptmetrik: Strict Exact Match</h2>
+				<span class="badge text-bg-primary">Exakte Grenzen + Typ</span>
+			</div>
+			<div class="table-responsive">
+				<table class="table align-middle mb-0">
+					<thead>
+					<tr>
+						<th scope="col">Kennzahl</th>
+						<th scope="col" class="text-end">Java-only</th>
+						<th scope="col" class="text-end">Hybrid</th>
+						<th scope="col" class="text-end">Delta (Hybrid vs. Java-only)</th>
+					</tr>
+					</thead>
+					<tbody>
+					<tr>
+						<th scope="row">Micro-Precision</th>
+						<td class="text-end" th:text="${vm.strictSummary.javaPrecisionDe}">0,0 %</td>
+						<td class="text-end fw-semibold" th:text="${vm.strictSummary.hybridPrecisionDe}">0,0 %</td>
+						<td class="text-end"><span class="badge" th:classappend="${vm.strictSummary.precisionDeltaClass}" th:text="${vm.strictSummary.precisionDeltaDe}">0,0 Pp</span></td>
+					</tr>
+					<tr>
+						<th scope="row">Micro-Recall</th>
+						<td class="text-end" th:text="${vm.strictSummary.javaRecallDe}">0,0 %</td>
+						<td class="text-end fw-semibold" th:text="${vm.strictSummary.hybridRecallDe}">0,0 %</td>
+						<td class="text-end"><span class="badge" th:classappend="${vm.strictSummary.recallDeltaClass}" th:text="${vm.strictSummary.recallDeltaDe}">0,0 Pp</span></td>
+					</tr>
+					<tr>
+						<th scope="row">Micro-F1</th>
+						<td class="text-end" th:text="${vm.strictSummary.javaMicroF1De}">0,0 %</td>
+						<td class="text-end fw-semibold" th:text="${vm.strictSummary.hybridMicroF1De}">0,0 %</td>
+						<td class="text-end"><span class="badge" th:classappend="${vm.strictSummary.microF1DeltaClass}" th:text="${vm.strictSummary.microF1DeltaDe}">0,0 Pp</span></td>
+					</tr>
+					<tr>
+						<th scope="row">Macro-F1 (aktive Typen)</th>
+						<td class="text-end" th:text="${vm.strictSummary.javaMacroF1De}">0,0 %</td>
+						<td class="text-end fw-semibold" th:text="${vm.strictSummary.hybridMacroF1De}">0,0 %</td>
+						<td class="text-end"><span class="badge" th:classappend="${vm.strictSummary.macroF1DeltaClass}" th:text="${vm.strictSummary.macroF1DeltaDe}">0,0 Pp</span></td>
+					</tr>
+					<tr>
+						<th scope="row">Trefferbilanz (TP / FP / FN)</th>
+						<td class="text-end sap-offset-col" th:text="${vm.strictSummary.javaTp} + ' / ' + ${vm.strictSummary.javaFp} + ' / ' + ${vm.strictSummary.javaFn}">0 / 0 / 0</td>
+						<td class="text-end sap-offset-col" th:text="${vm.strictSummary.hybridTp} + ' / ' + ${vm.strictSummary.hybridFp} + ' / ' + ${vm.strictSummary.hybridFn}">0 / 0 / 0</td>
+						<td class="text-end text-body-secondary small">—</td>
+					</tr>
+					</tbody>
+				</table>
+			</div>
+		</section>
+
+		<!-- Zusatzmetrik: 1:1 Overlap-Match -->
+		<section class="card shadow-sm mb-4">
+			<div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+				<h2 class="h6 mb-0">Zusatzmetrik: 1:1 Overlap-Match</h2>
+				<span class="badge text-bg-secondary">Überlappende Grenzen + gleicher Typ</span>
+			</div>
+			<div class="table-responsive">
+				<table class="table align-middle mb-0">
+					<thead>
+					<tr>
+						<th scope="col">Kennzahl</th>
+						<th scope="col" class="text-end">Java-only</th>
+						<th scope="col" class="text-end">Hybrid</th>
+						<th scope="col" class="text-end">Delta (Hybrid vs. Java-only)</th>
+					</tr>
+					</thead>
+					<tbody>
+					<tr>
+						<th scope="row">Micro-Precision</th>
+						<td class="text-end" th:text="${vm.overlapSummary.javaPrecisionDe}">0,0 %</td>
+						<td class="text-end fw-semibold" th:text="${vm.overlapSummary.hybridPrecisionDe}">0,0 %</td>
+						<td class="text-end"><span class="badge" th:classappend="${vm.overlapSummary.precisionDeltaClass}" th:text="${vm.overlapSummary.precisionDeltaDe}">0,0 Pp</span></td>
+					</tr>
+					<tr>
+						<th scope="row">Micro-Recall</th>
+						<td class="text-end" th:text="${vm.overlapSummary.javaRecallDe}">0,0 %</td>
+						<td class="text-end fw-semibold" th:text="${vm.overlapSummary.hybridRecallDe}">0,0 %</td>
+						<td class="text-end"><span class="badge" th:classappend="${vm.overlapSummary.recallDeltaClass}" th:text="${vm.overlapSummary.recallDeltaDe}">0,0 Pp</span></td>
+					</tr>
+					<tr>
+						<th scope="row">Micro-F1</th>
+						<td class="text-end" th:text="${vm.overlapSummary.javaMicroF1De}">0,0 %</td>
+						<td class="text-end fw-semibold" th:text="${vm.overlapSummary.hybridMicroF1De}">0,0 %</td>
+						<td class="text-end"><span class="badge" th:classappend="${vm.overlapSummary.microF1DeltaClass}" th:text="${vm.overlapSummary.microF1DeltaDe}">0,0 Pp</span></td>
+					</tr>
+					<tr>
+						<th scope="row">Macro-F1 (aktive Typen)</th>
+						<td class="text-end" th:text="${vm.overlapSummary.javaMacroF1De}">0,0 %</td>
+						<td class="text-end fw-semibold" th:text="${vm.overlapSummary.hybridMacroF1De}">0,0 %</td>
+						<td class="text-end"><span class="badge" th:classappend="${vm.overlapSummary.macroF1DeltaClass}" th:text="${vm.overlapSummary.macroF1DeltaDe}">0,0 Pp</span></td>
+					</tr>
+					</tbody>
+				</table>
+			</div>
+		</section>
+
+		<!-- Aufschlüsselung pro Entitätstyp -->
+		<section class="card shadow-sm mb-4">
+			<div class="card-header">
+				<h2 class="h6 mb-0">Aufschlüsselung pro Entitätstyp (Strict Exact Match)</h2>
+			</div>
+			<div class="table-responsive">
+				<table class="table table-hover align-middle mb-0">
+					<thead>
+					<tr>
+						<th scope="col">Entitätstyp</th>
+						<th scope="col">Policy</th>
+						<th scope="col" class="text-end">Java TP/FP/FN</th>
+						<th scope="col" class="text-end">Java F1</th>
+						<th scope="col" class="text-end">Hybrid TP/FP/FN</th>
+						<th scope="col" class="text-end">Hybrid F1</th>
+						<th scope="col" class="text-end">Delta F1</th>
+					</tr>
+					</thead>
+					<tbody>
+					<tr th:each="row : ${vm.strictPerType}">
+						<td class="fw-medium" th:text="${row.labelDe}">Person</td>
+						<td>
+							<span class="badge"
+								  th:classappend="${row.activeInPolicy} ? 'text-bg-success' : 'text-bg-secondary'"
+								  th:text="${row.activeInPolicy} ? 'Aktiv' : 'Inaktiv'">Aktiv</span>
+						</td>
+						<td class="text-end sap-offset-col" th:text="${row.javaTp} + '/' + ${row.javaFp} + '/' + ${row.javaFn}">0/0/0</td>
+						<td class="text-end" th:text="${row.javaF1De}">0,0 %</td>
+						<td class="text-end sap-offset-col" th:text="${row.hybridTp} + '/' + ${row.hybridFp} + '/' + ${row.hybridFn}">0/0/0</td>
+						<td class="text-end fw-semibold" th:text="${row.hybridF1De}">0,0 %</td>
+						<td class="text-end"><span class="badge" th:classappend="${row.f1DeltaClass}" th:text="${row.f1DeltaDe}">0,0 Pp</span></td>
+					</tr>
+					</tbody>
+				</table>
+			</div>
+		</section>
+
+		<section class="card shadow-sm">
+			<div class="card-header">
+				<h2 class="h6 mb-0">Aufschlüsselung pro Entitätstyp (1:1 Overlap-Match)</h2>
+			</div>
+			<div class="table-responsive">
+				<table class="table table-hover align-middle mb-0">
+					<thead>
+					<tr>
+						<th scope="col">Entitätstyp</th>
+						<th scope="col">Policy</th>
+						<th scope="col" class="text-end">Java TP/FP/FN</th>
+						<th scope="col" class="text-end">Java F1</th>
+						<th scope="col" class="text-end">Hybrid TP/FP/FN</th>
+						<th scope="col" class="text-end">Hybrid F1</th>
+						<th scope="col" class="text-end">Delta F1</th>
+					</tr>
+					</thead>
+					<tbody>
+					<tr th:each="row : ${vm.overlapPerType}">
+						<td class="fw-medium" th:text="${row.labelDe}">Person</td>
+						<td>
+							<span class="badge"
+								  th:classappend="${row.activeInPolicy} ? 'text-bg-success' : 'text-bg-secondary'"
+								  th:text="${row.activeInPolicy} ? 'Aktiv' : 'Inaktiv'">Aktiv</span>
+						</td>
+						<td class="text-end sap-offset-col" th:text="${row.javaTp} + '/' + ${row.javaFp} + '/' + ${row.javaFn}">0/0/0</td>
+						<td class="text-end" th:text="${row.javaF1De}">0,0 %</td>
+						<td class="text-end sap-offset-col" th:text="${row.hybridTp} + '/' + ${row.hybridFp} + '/' + ${row.hybridFn}">0/0/0</td>
+						<td class="text-end fw-semibold" th:text="${row.hybridF1De}">0,0 %</td>
+						<td class="text-end"><span class="badge" th:classappend="${row.f1DeltaClass}" th:text="${row.f1DeltaDe}">0,0 Pp</span></td>
+					</tr>
+					</tbody>
+				</table>
+			</div>
+		</section>
+	</div>
+</main>
+
+<footer th:replace="~{layout :: footer}"></footer>
+
+</body>
+</html>
