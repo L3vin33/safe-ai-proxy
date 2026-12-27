@@ -1,7 +1,9 @@
 package de.safeaiproxy.infrastructure.config;
 
 import de.safeaiproxy.application.AnalyzeTextUseCase;
+import de.safeaiproxy.application.AuditLogRepository;
 import de.safeaiproxy.application.DeleteSessionUseCase;
+import de.safeaiproxy.application.GetDashboardMetricsUseCase;
 import de.safeaiproxy.application.LlmEntityDetector;
 import de.safeaiproxy.application.RehydrateResponseUseCase;
 import de.safeaiproxy.application.ReviewAndPseudonymizeUseCase;
@@ -100,5 +102,10 @@ public class SafeAiProxyConfig {
 	@Bean
 	public DeleteSessionUseCase deleteSessionUseCase(SessionStore sessionStore) {
 		return new DeleteSessionUseCase(sessionStore);
+	}
+
+	@Bean
+	public GetDashboardMetricsUseCase getDashboardMetricsUseCase(AuditLogRepository auditLogRepository) {
+		return new GetDashboardMetricsUseCase(auditLogRepository);
 	}
 }
