@@ -2,10 +2,12 @@ package de.safeaiproxy;
 
 import de.safeaiproxy.application.SessionStore;
 import de.safeaiproxy.web.WorkbenchController;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -31,6 +33,14 @@ class DemoProfileIntegrationTest {
 	@Autowired
 	private SessionStore sessionStore;
 
+	@Autowired
+	private JdbcTemplate jdbcTemplate;
+
+	@BeforeEach
+	void cleanAuditLog() {
+		jdbcTemplate.update("DELETE FROM audit_log");
+	}
+
 	@Test
 	void executesFullDemoWorkflowWithMultiTurnConsistencyHallucinationWarningAndImmediateDelete() throws Exception {
 		// 1. Landing page & WebJars
@@ -43,9 +53,12 @@ class DemoProfileIntegrationTest {
 
 		MockHttpSession httpSession = new MockHttpSession();
 
-		// 2. First analysis in demo profile (deterministic + mock LLM)
+		// 2. First analysis in demo profile with explicit HEALTHCARE_CUSTOMER_SERVICE policy
 		String firstInput = "Herr Max Mustermann von der Musterwerk GmbH aus Berlin, max@example.org";
-		mockMvc.perform(post("/analyze").session(httpSession).param("text", firstInput))
+		mockMvc.perform(post("/analyze")
+						.session(httpSession)
+						.param("policyProfile", "HEALTHCARE_CUSTOMER_SERVICE")
+						.param("text", firstInput))
 				.andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/"));
 
@@ -125,5 +138,24 @@ class DemoProfileIntegrationTest {
 				.andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/"))
 				.andExpect(flash().attributeExists("flashWarning"));
+
+		// 9. Dashboard reflects recorded demo runs and supports filtering
+		String dashboardHtml = mockMvc.perform(get("/dashboard"))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString(StandardCharsets.UTF_8);
+		assertThat(dashboardHtml)
+				.contains("Zero-Plaintext Metrik-Dashboard")
+				.contains("Gesundheitsdaten / Kundenservice")
+				.contains("DSGVO-Standard")
+				.contains("Demo-Modus");
+
+		String filteredHtml = mockMvc.perform(get("/dashboard").param("mode", "DEMO"))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString(StandardCharsets.UTF_8);
+		assertThat(filteredHtml).contains("Demo-Modus");
 	}
 }

@@ -4,8 +4,10 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
+import org.springframework.transaction.annotation.Transactional;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
@@ -59,4 +61,9 @@ class ArchitectureTest {
 	static final ArchRule webDoesNotDependOnInfrastructure = noClasses()
 			.that().resideInAPackage("de.safeaiproxy.web..")
 			.should().dependOnClassesThat().resideInAPackage("de.safeaiproxy.infrastructure..");
+
+	@ArchTest
+	static final ArchRule transactionalOnlyInInfrastructure = methods()
+			.that().areAnnotatedWith(Transactional.class)
+			.should().beDeclaredInClassesThat().resideInAPackage("de.safeaiproxy.infrastructure..");
 }
