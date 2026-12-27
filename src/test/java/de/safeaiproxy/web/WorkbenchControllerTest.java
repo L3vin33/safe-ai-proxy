@@ -1,0 +1,258 @@
+package de.safeaiproxy.web;
+
+import de.safeaiproxy.application.AnalyzeTextUseCase;
+import de.safeaiproxy.application.DeleteSessionUseCase;
+import de.safeaiproxy.application.DetectionMode;
+import de.safeaiproxy.application.ManualSpanUpdateResult;
+import de.safeaiproxy.application.ProxySession;
+import de.safeaiproxy.application.RehydrateResponseUseCase;
+import de.safeaiproxy.application.ReviewAndPseudonymizeUseCase;
+import de.safeaiproxy.application.SessionNotFoundException;
+import de.safeaiproxy.domain.DetectionSource;
+import de.safeaiproxy.domain.EntityType;
+import de.safeaiproxy.domain.PolicyProfile;
+import de.safeaiproxy.domain.TextSpan;
+import de.safeaiproxy.domain.engine.RehydrationResult;
+import de.safeaiproxy.web.dto.AnalyzeTextForm;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+@WebMvcTest(WorkbenchController.class)
+class WorkbenchControllerTest {
+
+	@Autowired
+	private MockMvc mockMvc;
+
+	@MockitoBean
+	private AnalyzeTextUseCase analyzeTextUseCase;
+
+	@MockitoBean
+	private ReviewAndPseudonymizeUseCase reviewAndPseudonymizeUseCase;
+
+	@MockitoBean
+	private RehydrateResponseUseCase rehydrateResponseUseCase;
+
+	@MockitoBean
+	private DeleteSessionUseCase deleteSessionUseCase;
+
+	@Test
+	void rendersEmptyWorkbenchWithDynamicDefaultPolicyLabel() throws Exception {
+		mockMvc.perform(get("/"))
+				.andExpect(status().isOk())
+				.andExpect(view().name("index"))
+				.andExpect(content().string(org.hamcrest.Matchers.containsString(PolicyProfile.GDPR_STANDARD.displayNameDe())));
+	}
+
+	@Test
+	void validatesAnalyzeInputForBlankAndOversizedText() throws Exception {
+		mockMvc.perform(post("/analyze").param("text", "   "))
+				.andExpect(status().isOk())
+				.andExpect(view().name("index"))
+				.andExpect(model().attributeHasFieldErrors("analyzeForm", "text"));
+
+		String tooLong = "x".repeat(AnalyzeTextForm.MAX_TEXT_LENGTH + 1);
+		mockMvc.perform(post("/analyze").param("text", tooLong))
+				.andExpect(status().isOk())
+				.andExpect(view().name("index"))
+				.andExpect(model().attributeHasFieldErrors("analyzeForm", "text"));
+	}
+
+	@Test
+	void storesOnlyOpaqueUuidInHttpSessionOnAnalyze() throws Exception {
+		UUID sessionId = UUID.randomUUID();
+		String plaintext = "SYNTHETIC_SECRET_INPUT_123";
+		ProxySession created = new ProxySession(
+				sessionId,
+				plaintext,
+				PolicyProfile.GDPR_STANDARD,
+				DetectionMode.DETERMINISTIC,
+				true,
+				List.of(new TextSpan(0, 9, EntityType.PERSON, DetectionSource.DETERMINISTIC)),
+				List.of(new TextSpan(0, 9, EntityType.PERSON, DetectionSource.DETERMINISTIC)),
+				null,
+				Map.of(),
+				Map.of(),
+				Instant.EPOCH
+		);
+		when(analyzeTextUseCase.analyze(null, plaintext, PolicyProfile.GDPR_STANDARD)).thenReturn(created);
+
+		MockHttpSession httpSession = new MockHttpSession();
+		mockMvc.perform(post("/analyze").session(httpSession).param("text", plaintext))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/"));
+
+		assertThat(httpSession.getAttribute(WorkbenchController.SESSION_ATTR_PROXY_ID))
+				.isEqualTo(sessionId.toString());
+		assertThat(httpSession.getAttributeNames().asIterator())
+				.toIterable()
+				.containsExactly(WorkbenchController.SESSION_ATTR_PROXY_ID);
+	}
+
+	@Test
+	void showsOllamaFallbackBannerWhenSessionIsDegraded() throws Exception {
+		UUID sessionId = UUID.randomUUID();
+		ProxySession degraded = new ProxySession(
+				sessionId,
+				"Max Mustermann",
+				PolicyProfile.GDPR_STANDARD,
+				DetectionMode.DETERMINISTIC,
+				true,
+				List.of(),
+				List.of(),
+				null,
+				Map.of(),
+				Map.of(),
+				Instant.EPOCH
+		);
+		when(reviewAndPseudonymizeUseCase.findSession(sessionId)).thenReturn(Optional.of(degraded));
+
+		MockHttpSession httpSession = new MockHttpSession();
+		httpSession.setAttribute(WorkbenchController.SESSION_ATTR_PROXY_ID, sessionId.toString());
+
+		mockMvc.perform(get("/").session(httpSession))
+				.andExpect(status().isOk())
+				.andExpect(content().string(org.hamcrest.Matchers.containsString(
+						"Ollama nicht erreichbar – nur deterministische Erkennung aktiv"
+				)));
+	}
+
+	@Test
+	void handlesExpiredOrMissingSessionWithFriendlyGermanRedirectInsteadOfHttp500() throws Exception {
+		UUID expiredId = UUID.randomUUID();
+		MockHttpSession httpSession = new MockHttpSession();
+		httpSession.setAttribute(WorkbenchController.SESSION_ATTR_PROXY_ID, expiredId.toString());
+
+		when(reviewAndPseudonymizeUseCase.addManualSpans(eq(expiredId), any(), any(), eq(true)))
+				.thenThrow(new SessionNotFoundException());
+		when(reviewAndPseudonymizeUseCase.pseudonymize(eq(expiredId), any()))
+				.thenThrow(new SessionNotFoundException());
+		when(rehydrateResponseUseCase.rehydrate(eq(expiredId), any()))
+				.thenThrow(new SessionNotFoundException());
+
+		mockMvc.perform(post("/spans/manual")
+						.session(httpSession)
+						.param("term", "Orion")
+						.param("entityType", "ORGANIZATION")
+						.param("matchAllOccurrences", "true"))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/"))
+				.andExpect(flash().attribute("flashWarning", WorkbenchController.EXPIRED_SESSION_MESSAGE_DE));
+
+		httpSession.setAttribute(WorkbenchController.SESSION_ATTR_PROXY_ID, expiredId.toString());
+		mockMvc.perform(post("/pseudonymize").session(httpSession))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/"))
+				.andExpect(flash().attribute("flashWarning", WorkbenchController.EXPIRED_SESSION_MESSAGE_DE));
+
+		httpSession.setAttribute(WorkbenchController.SESSION_ATTR_PROXY_ID, expiredId.toString());
+		mockMvc.perform(post("/rehydrate").session(httpSession).param("aiResponse", "Hallo [PERSON_1]"))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/"))
+				.andExpect(flash().attribute("flashWarning", WorkbenchController.EXPIRED_SESSION_MESSAGE_DE));
+	}
+
+	@Test
+	void handlesManualSpanTermNotFoundAndRehydrateOversizedValidation() throws Exception {
+		UUID sessionId = UUID.randomUUID();
+		ProxySession session = new ProxySession(
+				sessionId,
+				"Test",
+				PolicyProfile.GDPR_STANDARD,
+				DetectionMode.DEMO,
+				false,
+				List.of(),
+				List.of(),
+				"[PERSON_1]",
+				Map.of("[PERSON_1]", "Test"),
+				Map.of(EntityType.PERSON, 1),
+				Instant.EPOCH
+		);
+		when(reviewAndPseudonymizeUseCase.addManualSpans(sessionId, "Missing", EntityType.PERSON, true))
+				.thenReturn(new ManualSpanUpdateResult(session, 0));
+
+		MockHttpSession httpSession = new MockHttpSession();
+		httpSession.setAttribute(WorkbenchController.SESSION_ATTR_PROXY_ID, sessionId.toString());
+
+		mockMvc.perform(post("/spans/manual")
+						.session(httpSession)
+						.param("term", "Missing")
+						.param("entityType", "PERSON")
+						.param("matchAllOccurrences", "true"))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/"))
+				.andExpect(flash().attribute("flashInfo", WorkbenchController.MANUAL_TERM_NOT_FOUND_MESSAGE_DE));
+
+		String tooLong = "y".repeat(50_001);
+		when(reviewAndPseudonymizeUseCase.findSession(sessionId)).thenReturn(Optional.of(session));
+		mockMvc.perform(post("/rehydrate").session(httpSession).param("aiResponse", tooLong))
+				.andExpect(status().isOk())
+				.andExpect(view().name("index"))
+				.andExpect(model().attributeHasFieldErrors("rehydrateForm", "aiResponse"));
+	}
+
+	@Test
+	void rehydratesDirectlyWithoutRedirectAndDeletesSessionImmediately() throws Exception {
+		UUID sessionId = UUID.randomUUID();
+		ProxySession session = new ProxySession(
+				sessionId,
+				"Erika Beispiel",
+				PolicyProfile.GDPR_STANDARD,
+				DetectionMode.DEMO,
+				false,
+				List.of(),
+				List.of(),
+				"[PERSON_1]",
+				Map.of("[PERSON_1]", "Erika Beispiel"),
+				Map.of(EntityType.PERSON, 1),
+				Instant.EPOCH
+		);
+		RehydrationResult rehydrationResult = new RehydrationResult(
+				"Hallo Erika Beispiel und [PERSON_99]",
+				1,
+				List.of("[PERSON_99]")
+		);
+		when(reviewAndPseudonymizeUseCase.findSession(sessionId)).thenReturn(Optional.of(session));
+		when(rehydrateResponseUseCase.rehydrate(sessionId, "Hallo [PERSON_1] und [PERSON_99]"))
+				.thenReturn(rehydrationResult);
+
+		MockHttpSession httpSession = new MockHttpSession();
+		httpSession.setAttribute(WorkbenchController.SESSION_ATTR_PROXY_ID, sessionId.toString());
+
+		mockMvc.perform(post("/rehydrate").session(httpSession).param("aiResponse", "Hallo [PERSON_1] und [PERSON_99]"))
+				.andExpect(status().isOk())
+				.andExpect(view().name("index"))
+				.andExpect(model().attributeExists("vm"));
+
+		mockMvc.perform(post("/session/delete").session(httpSession))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/"))
+				.andExpect(flash().attribute("flashInfo", WorkbenchController.DELETED_SESSION_MESSAGE_DE));
+
+		verify(deleteSessionUseCase).delete(sessionId);
+		assertThat(httpSession.getAttribute(WorkbenchController.SESSION_ATTR_PROXY_ID)).isNull();
+	}
+}

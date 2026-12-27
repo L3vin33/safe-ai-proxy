@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Fehler — SafeAIProxy</title>
+</head>
+<body>
+<main>
+	<h1>Fehler</h1>
+	<p th:text="${errorMessage != null ? errorMessage : 'Es ist ein unerwarteter Fehler aufgetreten.'}"></p>
+	<a th:href="@{/}">Zurück zur Startseite</a>
+</main>
+</body>
+</html>

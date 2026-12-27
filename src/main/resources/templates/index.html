@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:th="http://www.thymeleaf.org">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>SafeAIProxy</title>
+</head>
+<body>
+<main>
+	<h1>SafeAIProxy</h1>
+	<span th:text="${vm.activePolicyLabelDe}">DSGVO-Standard</span>
+	<p th:if="${vm.ollamaDegraded}">Ollama nicht erreichbar – nur deterministische Erkennung aktiv</p>
+	<p th:if="${flashWarning != null}" th:text="${flashWarning}"></p>
+	<p th:if="${flashInfo != null}" th:text="${flashInfo}"></p>
+	<p th:if="${flashSuccess != null}" th:text="${flashSuccess}"></p>
+	<form th:action="@{/analyze}" th:object="${analyzeForm}" method="post">
+		<textarea th:field="*{text}"></textarea>
+		<span th:if="${#fields.hasErrors('text')}" th:errors="*{text}"></span>
+		<button type="submit">Analysieren</button>
+	</form>
+</main>
+</body>
+</html>
