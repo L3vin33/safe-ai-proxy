@@ -1,0 +1,52 @@
+/* SafeAIProxy progressive UI polish (supports Bootstrap 5.3 Light & Dark themes) */
+
+:root {
+	--sap-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+.brand-dot {
+	display: inline-block;
+	width: 0.65rem;
+	height: 0.65rem;
+	border-radius: 50%;
+	background-color: var(--bs-success);
+}
+
+.sap-mono-area {
+	font-family: var(--sap-mono);
+	font-size: 0.92rem;
+	line-height: 1.5;
+}
+
+.sap-preview-box {
+	font-family: var(--sap-mono);
+	font-size: 0.92rem;
+	line-height: 1.55;
+	white-space: pre-wrap;
+	word-break: break-word;
+	max-height: 18rem;
+	overflow-y: auto;
+	user-select: text;
+}
+
+.sap-span-snippet {
+	font-family: var(--sap-mono);
+	font-size: 0.88rem;
+	word-break: break-word;
+}
+
+.sap-step-badge {
+	width: 1.75rem;
+	height: 1.75rem;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	font-weight: 600;
+	border-radius: 50%;
+}
+
+.sap-offset-col {
+	font-family: var(--sap-mono);
+	font-size: 0.82rem;
+	white-space: nowrap;
+}

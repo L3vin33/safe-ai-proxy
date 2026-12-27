@@ -1,23 +1,266 @@
 <!DOCTYPE html>
-<html lang="de" xmlns:th="http://www.thymeleaf.org">
-<head>
-	<meta charset="UTF-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>SafeAIProxy</title>
-</head>
-<body>
-<main>
-	<h1>SafeAIProxy</h1>
-	<span th:text="${vm.activePolicyLabelDe}">DSGVO-Standard</span>
-	<p th:if="${vm.ollamaDegraded}">Ollama nicht erreichbar – nur deterministische Erkennung aktiv</p>
-	<p th:if="${flashWarning != null}" th:text="${flashWarning}"></p>
-	<p th:if="${flashInfo != null}" th:text="${flashInfo}"></p>
-	<p th:if="${flashSuccess != null}" th:text="${flashSuccess}"></p>
-	<form th:action="@{/analyze}" th:object="${analyzeForm}" method="post">
-		<textarea th:field="*{text}"></textarea>
-		<span th:if="${#fields.hasErrors('text')}" th:errors="*{text}"></span>
-		<button type="submit">Analysieren</button>
-	</form>
+<html lang="de" data-bs-theme="light" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{layout :: head('SafeAIProxy — Datenschutz-Gateway')}"></head>
+<body class="bg-body">
+
+<nav th:replace="~{layout :: navbar(${vm})}"></nav>
+
+<main class="container py-4">
+	<div class="mb-4">
+		<h1 class="h3 mb-1">Datenschutz- &amp; Anonymisierungs-Workbench</h1>
+		<p class="text-body-secondary mb-0">
+			Prüfen und pseudonymisieren Sie sensible Daten lokal, bevor Sie Texte an eine Cloud-KI senden.
+		</p>
+	</div>
+
+	<div th:if="${vm.ollamaDegraded}" class="alert alert-warning d-flex align-items-start gap-2" role="alert">
+		<strong class="text-nowrap">Hinweis:</strong>
+		<span>Ollama nicht erreichbar – nur deterministische Erkennung aktiv</span>
+	</div>
+
+	<div th:if="${flashWarning != null}" class="alert alert-warning" role="alert" th:text="${flashWarning}"></div>
+	<div th:if="${flashInfo != null}" class="alert alert-info" role="status" th:text="${flashInfo}"></div>
+	<div th:if="${flashSuccess != null}" class="alert alert-success" role="status" th:text="${flashSuccess}"></div>
+
+	<!-- Schritt 1: Text eingeben & analysieren -->
+	<section class="card shadow-sm mb-4">
+		<div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+			<div class="d-flex align-items-center gap-2">
+				<span class="sap-step-badge text-bg-primary">1</span>
+				<h2 class="h5 mb-0">Text eingeben &amp; analysieren</h2>
+			</div>
+			<span class="badge text-bg-light border text-body-secondary" th:text="${vm.activePolicyLabelDe}">DSGVO-Standard</span>
+		</div>
+		<div class="card-body">
+			<form th:action="@{/analyze}" th:object="${analyzeForm}" method="post" novalidate="novalidate">
+				<div class="mb-3">
+					<label for="analyze-text-input" class="form-label fw-medium">Zu prüfender Text (max. 50.000 Zeichen)</label>
+					<textarea id="analyze-text-input"
+							  class="form-control sap-mono-area"
+							  rows="6"
+							  maxlength="50000"
+							  placeholder="Fügen Sie hier Ihren Text mit Namen, E-Mail-Adressen, IBANs oder Secrets ein..."
+							  th:field="*{text}"
+							  th:classappend="${#fields.hasErrors('text')} ? 'is-invalid'"></textarea>
+					<div class="invalid-feedback" th:if="${#fields.hasErrors('text')}" th:errors="*{text}"></div>
+				</div>
+				<div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+					<span class="small text-body-secondary">
+						Erneute Analysen in derselben aktiven Sitzung behalten bisherige Platzhalter konsistent bei.
+					</span>
+					<button type="submit" class="btn btn-primary">Text analysieren</button>
+				</div>
+			</form>
+		</div>
+	</section>
+
+	<!-- Schritt 2: Human-in-the-Loop-Review & Pseudonymisierung -->
+	<section th:if="${vm.hasSession}" class="card shadow-sm mb-4">
+		<div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
+			<div class="d-flex align-items-center gap-2">
+				<span class="sap-step-badge text-bg-primary">2</span>
+				<h2 class="h5 mb-0">Erkannte Stellen prüfen &amp; pseudonymisieren</h2>
+			</div>
+			<span class="badge"
+				  th:classappend="${vm.ollamaDegraded} ? 'text-bg-warning' : (${vm.detectionMode.name() == 'DEMO'} ? 'text-bg-info' : 'text-bg-success')"
+				  th:text="${vm.detectionModeLabelDe}">Demo-Modus</span>
+		</div>
+		<div class="card-body">
+			<div class="mb-4">
+				<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+					<span class="fw-medium">Originaltext-Vorschau (Markieren übernimmt den Text nach unten)</span>
+					<span class="badge text-bg-secondary" th:text="${vm.spans.size()} + ' erkannte Stelle(n)'">0 erkannte Stelle(n)</span>
+				</div>
+				<div id="original-text-preview"
+					 class="border rounded p-3 bg-body-tertiary sap-preview-box"
+					 tabindex="0"
+					 th:text="${vm.originalText}"></div>
+			</div>
+
+			<div class="row g-4">
+				<div class="col-lg-8">
+					<form th:action="@{/pseudonymize}" method="post">
+						<div class="table-responsive border rounded mb-3" th:if="${!vm.spans.isEmpty()}">
+							<table class="table table-hover align-middle mb-0">
+								<thead>
+								<tr>
+									<th scope="col">Aktiv</th>
+									<th scope="col">Textstelle</th>
+									<th scope="col">Typ</th>
+									<th scope="col">Quelle</th>
+									<th scope="col">Bereich</th>
+								</tr>
+								</thead>
+								<tbody>
+								<tr th:each="span : ${vm.spans}">
+									<td>
+										<input type="checkbox"
+											   class="form-check-input"
+											   name="selectedSpanIndices"
+											   th:id="'span-check-' + ${span.index}"
+											   th:value="${span.index}"
+											   th:checked="${span.selected}">
+									</td>
+									<td>
+										<label class="form-check-label sap-span-snippet"
+											   th:for="'span-check-' + ${span.index}"
+											   th:text="${span.previewText}"></label>
+									</td>
+									<td>
+										<span class="badge text-bg-secondary" th:text="${span.entityTypeLabelDe}"></span>
+									</td>
+									<td>
+										<span class="badge"
+											  th:classappend="${span.source.name() == 'MANUAL'} ? 'text-bg-primary' : (${span.source.name() == 'LLM'} ? 'text-bg-info' : 'text-bg-dark')"
+											  th:text="${span.sourceLabelDe}"></span>
+									</td>
+									<td class="sap-offset-col text-body-secondary"
+										th:text="'[' + ${span.start} + ', ' + ${span.end} + ')'"></td>
+								</tr>
+								</tbody>
+							</table>
+						</div>
+						<div th:if="${vm.spans.isEmpty()}" class="alert alert-secondary mb-3">
+							Keine Stellen automatisch erkannt. Sie können rechts Begriffe manuell markieren oder den Text unverändert übernehmen.
+						</div>
+						<button type="submit" class="btn btn-success">Ausgewählte Stellen pseudonymisieren</button>
+					</form>
+				</div>
+
+				<div class="col-lg-4">
+					<div class="border rounded p-3 bg-body-tertiary h-100">
+						<h3 class="h6 mb-3">Manuelle Markierung hinzufügen</h3>
+						<form th:action="@{/spans/manual}" th:object="${manualSpanForm}" method="post" novalidate="novalidate">
+							<div class="mb-3">
+								<label for="manual-term-input" class="form-label small fw-medium">Begriff / Textstelle</label>
+								<input type="text"
+									   id="manual-term-input"
+									   class="form-control"
+									   maxlength="500"
+									   placeholder="z. B. Projekt Orion"
+									   th:field="*{term}"
+									   th:classappend="${#fields.hasErrors('term')} ? 'is-invalid'">
+								<div class="invalid-feedback" th:if="${#fields.hasErrors('term')}" th:errors="*{term}"></div>
+							</div>
+							<div class="mb-3">
+								<label for="manual-type-select" class="form-label small fw-medium">Entitätstyp</label>
+								<select id="manual-type-select"
+										class="form-select"
+										th:field="*{entityType}"
+										th:classappend="${#fields.hasErrors('entityType')} ? 'is-invalid'">
+									<option th:each="type : ${entityTypes}"
+											th:value="${type.name()}"
+											th:text="${type.name()}"></option>
+								</select>
+								<div class="invalid-feedback" th:if="${#fields.hasErrors('entityType')}" th:errors="*{entityType}"></div>
+							</div>
+							<div class="form-check mb-3">
+								<input class="form-check-input"
+									   type="checkbox"
+									   id="manual-match-all"
+									   th:field="*{matchAllOccurrences}">
+								<label class="form-check-label small" for="manual-match-all">
+									Alle Vorkommen im Text markieren
+								</label>
+							</div>
+							<button type="submit" class="btn btn-outline-primary w-100">Manuell markieren</button>
+						</form>
+					</div>
+				</div>
+			</div>
+
+			<div th:if="${vm.pseudonymizedText != null}" class="mt-4 pt-4 border-top">
+				<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+					<h3 class="h6 mb-0">Pseudonymisierter Text für die Cloud-KI</h3>
+					<div class="d-flex flex-wrap gap-2">
+						<button type="button"
+								class="btn btn-outline-secondary btn-sm"
+								data-copy-target="pseudonymized-output">
+							Kopieren
+						</button>
+						<form th:action="@{/session/delete}" method="post" class="d-inline">
+							<button type="submit" class="btn btn-outline-danger btn-sm">
+								Sitzung sofort löschen
+							</button>
+						</form>
+					</div>
+				</div>
+				<textarea id="pseudonymized-output"
+						  class="form-control sap-mono-area mb-3"
+						  rows="5"
+						  readonly="readonly"
+						  th:text="${vm.pseudonymizedText}"></textarea>
+				<div class="d-flex flex-wrap align-items-center gap-2">
+					<span class="small text-body-secondary">Aktive Zuordnungen im RAM:</span>
+					<span class="badge text-bg-primary" th:text="${vm.placeholderCount} + ' Platzhalter'">0 Platzhalter</span>
+					<span th:each="entry : ${vm.entityCounts.entrySet()}"
+						  class="badge text-bg-secondary"
+						  th:text="${entry.key.name()} + ': ' + ${entry.value}"></span>
+				</div>
+			</div>
+		</div>
+	</section>
+
+	<!-- Schritt 3: Cloud-KI-Antwort re-hydrieren -->
+	<section th:if="${vm.hasSession and vm.pseudonymizedText != null}" class="card shadow-sm mb-4">
+		<div class="card-header d-flex align-items-center gap-2">
+			<span class="sap-step-badge text-bg-primary">3</span>
+			<h2 class="h5 mb-0">Cloud-KI-Antwort lokal re-hydrieren</h2>
+		</div>
+		<div class="card-body">
+			<form th:action="@{/rehydrate}" th:object="${rehydrateForm}" method="post" novalidate="novalidate">
+				<div class="mb-3">
+					<label for="rehydrate-response-input" class="form-label fw-medium">Antwort der Cloud-KI einfügen (max. 50.000 Zeichen)</label>
+					<textarea id="rehydrate-response-input"
+							  class="form-control sap-mono-area"
+							  rows="5"
+							  maxlength="50000"
+							  placeholder="Fügen Sie hier die Antwort der Cloud-KI mit Platzhaltern wie [PERSON_1] ein..."
+							  th:field="*{aiResponse}"
+							  th:classappend="${#fields.hasErrors('aiResponse')} ? 'is-invalid'"></textarea>
+					<div class="invalid-feedback" th:if="${#fields.hasErrors('aiResponse')}" th:errors="*{aiResponse}"></div>
+				</div>
+				<button type="submit" class="btn btn-primary">Antwort re-hydrieren</button>
+			</form>
+
+			<div th:if="${vm.rehydrationResult != null}" class="mt-4 pt-4 border-top">
+				<div th:if="${!vm.rehydrationResult.unknownPlaceholders().isEmpty()}"
+					 class="alert alert-warning"
+					 role="alert">
+					<strong class="d-block mb-1">Achtung — unbekannte oder halluzinierte Platzhalter erkannt:</strong>
+					<span class="small d-block mb-2">
+						Diese Platzhalter wurden in der Antwort unverändert belassen, da keine Zuordnung in der aktuellen Sitzung existiert:
+					</span>
+					<div class="d-flex flex-wrap gap-2">
+						<span th:each="unknown : ${vm.rehydrationResult.unknownPlaceholders()}"
+							  class="badge text-bg-dark sap-span-snippet"
+							  th:text="${unknown}"></span>
+					</div>
+				</div>
+
+				<div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+					<h3 class="h6 mb-0">
+						Re-hydrierte Antwort
+						<span class="badge text-bg-success ms-1"
+							  th:text="${vm.rehydrationResult.replacedCount()} + ' ersetzt'">0 ersetzt</span>
+					</h3>
+					<button type="button"
+							class="btn btn-outline-secondary btn-sm"
+							data-copy-target="rehydrated-output">
+						Kopieren
+					</button>
+				</div>
+				<textarea id="rehydrated-output"
+						  class="form-control sap-mono-area"
+						  rows="5"
+						  readonly="readonly"
+						  th:text="${vm.rehydrationResult.rehydratedText()}"></textarea>
+			</div>
+		</div>
+	</section>
 </main>
+
+<footer th:replace="~{layout :: footer}"></footer>
+
 </body>
 </html>

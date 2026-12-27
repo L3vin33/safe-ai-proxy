@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="de" data-bs-theme="light" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(pageTitle)">
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title th:text="${pageTitle}">SafeAIProxy</title>
+	<link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+	<link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+
+<nav th:fragment="navbar(vm)" class="navbar navbar-expand-lg border-bottom bg-body-tertiary shadow-sm">
+	<div class="container">
+		<a class="navbar-brand fw-semibold d-flex align-items-center gap-2" th:href="@{/}">
+			<span class="brand-dot" aria-hidden="true"></span>
+			<span>SafeAIProxy</span>
+		</a>
+		<div class="d-flex flex-wrap align-items-center gap-2 ms-auto">
+			<span class="badge text-bg-secondary"
+				  th:if="${vm != null}"
+				  th:text="${vm.activePolicyLabelDe}">DSGVO-Standard</span>
+			<span class="badge"
+				  th:if="${vm != null and vm.hasSession}"
+				  th:classappend="${vm.ollamaDegraded} ? 'text-bg-warning' : (${vm.detectionMode.name() == 'DEMO'} ? 'text-bg-info' : 'text-bg-success')"
+				  th:text="${vm.detectionModeLabelDe}">Demo-Modus</span>
+			<button type="button"
+					class="btn btn-outline-secondary btn-sm"
+					data-theme-toggle="true"
+					aria-label="Farbschema umschalten">
+				Dunkel
+			</button>
+			<form th:if="${vm != null and vm.hasSession}"
+				  th:action="@{/session/delete}"
+				  method="post"
+				  class="d-inline">
+				<button type="submit" class="btn btn-outline-danger btn-sm">
+					Sitzung sofort löschen
+				</button>
+			</form>
+		</div>
+	</div>
+</nav>
+
+<footer th:fragment="footer" class="border-top py-3 mt-5 text-center text-body-secondary small">
+	<div class="container">
+		Lokales Datenschutz-Gateway · Klartext &amp; Zuordnungen bleiben ausschließlich im RAM
+	</div>
+	<script th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}" defer="defer"></script>
+	<script th:src="@{/js/app.js}" defer="defer"></script>
+</footer>
+
+</body>
+</html>
