@@ -50,3 +50,13 @@
 	font-size: 0.82rem;
 	white-space: nowrap;
 }
+
+.sap-policy-card {
+	cursor: pointer;
+	transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+}
+
+.sap-policy-card:has(.form-check-input:checked) {
+	border-color: var(--bs-primary) !important;
+	box-shadow: 0 0 0 1px var(--bs-primary);
+}

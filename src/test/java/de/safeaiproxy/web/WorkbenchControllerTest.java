@@ -263,4 +263,77 @@ class WorkbenchControllerTest {
 		verify(deleteSessionUseCase).delete(sessionId);
 		assertThat(httpSession.getAttribute(WorkbenchController.SESSION_ATTR_PROXY_ID)).isNull();
 	}
+
+	@Test
+	void forwardsSelectedPolicyProfileAndRendersGermanLabelsOnly() throws Exception {
+		UUID sessionId = UUID.randomUUID();
+		ProxySession session = new ProxySession(
+				sessionId,
+				"Max Mustermann A123456789",
+				PolicyProfile.HEALTHCARE_CUSTOMER_SERVICE,
+				DetectionMode.DEMO,
+				false,
+				List.of(),
+				List.of(),
+				"[PERSON_1] [INSURANCE_ID_1]",
+				Map.of("[PERSON_1]", "Max Mustermann"),
+				Map.of(EntityType.INSURANCE_ID, 1, EntityType.IP_ADDRESS, 2),
+				Instant.EPOCH,
+				5L,
+				0
+		);
+		when(analyzeTextUseCase.analyze(null, "Test", PolicyProfile.HEALTHCARE_CUSTOMER_SERVICE))
+				.thenReturn(session);
+		when(reviewAndPseudonymizeUseCase.findSession(sessionId)).thenReturn(Optional.of(session));
+
+		MockHttpSession httpSession = new MockHttpSession();
+		mockMvc.perform(post("/analyze")
+						.session(httpSession)
+						.param("text", "Test")
+						.param("policyProfile", "HEALTHCARE_CUSTOMER_SERVICE"))
+				.andExpect(status().is3xxRedirection())
+				.andExpect(redirectedUrl("/"));
+
+		verify(analyzeTextUseCase).analyze(null, "Test", PolicyProfile.HEALTHCARE_CUSTOMER_SERVICE);
+
+		String html = mockMvc.perform(get("/").session(httpSession))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+		assertThat(html)
+				.contains(PolicyProfile.GDPR_STANDARD.descriptionDe())
+				.contains(PolicyProfile.HEALTHCARE_CUSTOMER_SERVICE.descriptionDe())
+				.contains(PolicyProfile.DEV_LOGS.descriptionDe())
+				.contains(">Versicherten-Nr.</option>")
+				.contains(">IP-Adresse</option>")
+				.contains("Versicherten-Nr.: 1")
+				.contains("IP-Adresse: 2")
+				.doesNotContain(">INSURANCE_ID</option>")
+				.doesNotContain(">IP_ADDRESS</option>")
+				.doesNotContain("INSURANCE_ID: 1")
+				.doesNotContain("IP_ADDRESS: 2");
+	}
+
+	@Test
+	void returnsHttp500WithoutLeakingExceptionDetailsOnUnexpectedFailure() throws Exception {
+		UUID sessionId = UUID.randomUUID();
+		MockHttpSession httpSession = new MockHttpSession();
+		httpSession.setAttribute(WorkbenchController.SESSION_ATTR_PROXY_ID, sessionId.toString());
+		when(reviewAndPseudonymizeUseCase.findSession(sessionId))
+				.thenThrow(new IllegalStateException("SECRET_STACK_DETAIL_99"));
+
+		String body = mockMvc.perform(get("/").session(httpSession))
+				.andExpect(status().isInternalServerError())
+				.andExpect(view().name("error"))
+				.andReturn()
+				.getResponse()
+				.getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+
+		assertThat(body)
+				.contains("Es ist ein unerwarteter Fehler aufgetreten.")
+				.doesNotContain("SECRET_STACK_DETAIL_99")
+				.doesNotContain("IllegalStateException");
+	}
 }

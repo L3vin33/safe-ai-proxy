@@ -34,6 +34,29 @@
 		<div class="card-body">
 			<form th:action="@{/analyze}" th:object="${analyzeForm}" method="post" novalidate="novalidate">
 				<div class="mb-3">
+					<span class="form-label fw-medium d-block">Policy-Profil</span>
+					<div class="row row-cols-1 row-cols-md-3 g-2">
+						<div class="col" th:each="profile : ${policyProfiles}">
+							<label class="sap-policy-card border rounded p-3 h-100 d-block bg-body-tertiary"
+								   th:for="'policy-' + ${profile.name()}">
+								<div class="form-check mb-1">
+									<input class="form-check-input"
+										   type="radio"
+										   th:id="'policy-' + ${profile.name()}"
+										   th:field="*{policyProfile}"
+										   th:value="${profile.name()}">
+									<span class="form-check-label fw-semibold" th:text="${profile.displayNameDe()}">DSGVO-Standard</span>
+								</div>
+								<span class="small text-body-secondary d-block mb-2" th:text="${profile.descriptionDe()}"></span>
+								<span class="badge text-bg-secondary me-1 mb-1"
+									  th:text="${profile.enabledTypes().size()} + ' Typen'">8 Typen</span>
+								<span class="small text-body-secondary d-block"
+									  th:text="${policyTypeSummaries.get(profile)}"></span>
+							</label>
+						</div>
+					</div>
+				</div>
+				<div class="mb-3">
 					<label for="analyze-text-input" class="form-label fw-medium">Zu prüfender Text (max. 50.000 Zeichen)</label>
 					<textarea id="analyze-text-input"
 							  class="form-control sap-mono-area"
@@ -150,7 +173,7 @@
 										th:classappend="${#fields.hasErrors('entityType')} ? 'is-invalid'">
 									<option th:each="type : ${entityTypes}"
 											th:value="${type.name()}"
-											th:text="${type.name()}"></option>
+											th:text="${entityTypeLabels.get(type)}"></option>
 								</select>
 								<div class="invalid-feedback" th:if="${#fields.hasErrors('entityType')}" th:errors="*{entityType}"></div>
 							</div>
@@ -195,7 +218,7 @@
 					<span class="badge text-bg-primary" th:text="${vm.placeholderCount} + ' Platzhalter'">0 Platzhalter</span>
 					<span th:each="entry : ${vm.entityCounts.entrySet()}"
 						  class="badge text-bg-secondary"
-						  th:text="${entry.key.name()} + ': ' + ${entry.value}"></span>
+						  th:text="${entityTypeLabels.get(entry.key)} + ': ' + ${entry.value}"></span>
 				</div>
 			</div>
 		</div>

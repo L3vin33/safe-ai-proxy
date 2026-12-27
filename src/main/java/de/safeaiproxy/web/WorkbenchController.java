@@ -82,8 +82,7 @@ public class WorkbenchController {
 	public String index(HttpServletRequest request, Model model) {
 		Optional<ProxySession> session = loadActiveSession(request, true);
 		ensureDefaultForms(model, session);
-		model.addAttribute("vm", buildViewModel(session, null));
-		model.addAttribute("entityTypes", EntityType.values());
+		addCommonModelAttributes(model, session, null);
 		return "index";
 	}
 
@@ -97,13 +96,15 @@ public class WorkbenchController {
 		if (bindingResult.hasErrors()) {
 			Optional<ProxySession> existing = loadActiveSession(request, true);
 			ensureDefaultForms(model, existing);
-			model.addAttribute("vm", buildViewModel(existing, null));
-			model.addAttribute("entityTypes", EntityType.values());
+			addCommonModelAttributes(model, existing, null);
 			return "index";
 		}
 
 		UUID existingId = extractSessionId(request.getSession(false));
-		ProxySession session = analyzeTextUseCase.analyze(existingId, analyzeForm.getText(), DEFAULT_POLICY);
+		PolicyProfile selectedPolicy = analyzeForm.getPolicyProfile() != null
+				? analyzeForm.getPolicyProfile()
+				: DEFAULT_POLICY;
+		ProxySession session = analyzeTextUseCase.analyze(existingId, analyzeForm.getText(), selectedPolicy);
 		request.getSession(true).setAttribute(SESSION_ATTR_PROXY_ID, session.id().toString());
 		return "redirect:/";
 	}
@@ -119,8 +120,7 @@ public class WorkbenchController {
 		if (bindingResult.hasErrors()) {
 			Optional<ProxySession> existing = loadActiveSession(request, true);
 			ensureDefaultForms(model, existing);
-			model.addAttribute("vm", buildViewModel(existing, null));
-			model.addAttribute("entityTypes", EntityType.values());
+			addCommonModelAttributes(model, existing, null);
 			return "index";
 		}
 
@@ -180,8 +180,7 @@ public class WorkbenchController {
 		if (bindingResult.hasErrors()) {
 			Optional<ProxySession> existing = loadActiveSession(request, true);
 			ensureDefaultForms(model, existing);
-			model.addAttribute("vm", buildViewModel(existing, null));
-			model.addAttribute("entityTypes", EntityType.values());
+			addCommonModelAttributes(model, existing, null);
 			return "index";
 		}
 
@@ -194,8 +193,7 @@ public class WorkbenchController {
 			RehydrationResult result = rehydrateResponseUseCase.rehydrate(sessionId, rehydrateForm.getAiResponse());
 			Optional<ProxySession> session = reviewAndPseudonymizeUseCase.findSession(sessionId);
 			ensureDefaultForms(model, session);
-			model.addAttribute("vm", buildViewModel(session, result));
-			model.addAttribute("entityTypes", EntityType.values());
+			addCommonModelAttributes(model, session, result);
 			return "index";
 		} catch (SessionNotFoundException ex) {
 			return redirectExpiredSession(request, redirectAttributes);
@@ -255,7 +253,10 @@ public class WorkbenchController {
 	private static void ensureDefaultForms(Model model, Optional<ProxySession> session) {
 		if (!model.containsAttribute("analyzeForm")) {
 			AnalyzeTextForm form = new AnalyzeTextForm();
-			session.ifPresent(s -> form.setText(s.originalText()));
+			session.ifPresent(s -> {
+				form.setText(s.originalText());
+				form.setPolicyProfile(s.policyProfile());
+			});
 			model.addAttribute("analyzeForm", form);
 		}
 		if (!model.containsAttribute("manualSpanForm")) {
@@ -322,25 +323,23 @@ public class WorkbenchController {
 		);
 	}
 
+	private static void addCommonModelAttributes(
+			Model model,
+			Optional<ProxySession> session,
+			RehydrationResult rehydrationResult
+	) {
+		model.addAttribute("vm", buildViewModel(session, rehydrationResult));
+		model.addAttribute("entityTypes", EntityType.values());
+		model.addAttribute("entityTypeLabels", UiLabels.allEntityTypeLabelsDe());
+		model.addAttribute("policyProfiles", PolicyProfile.values());
+		model.addAttribute("policyTypeSummaries", UiLabels.allPolicyTypeSummariesDe());
+	}
+
 	static String entityTypeLabelDe(EntityType type) {
-		return switch (type) {
-			case PERSON -> "Person";
-			case ORGANIZATION -> "Organisation";
-			case LOCATION -> "Ort";
-			case EMAIL -> "E-Mail";
-			case IBAN -> "IBAN";
-			case PHONE -> "Telefon";
-			case IP_ADDRESS -> "IP-Adresse";
-			case SECRET -> "Geheimnis / Token";
-			case INSURANCE_ID -> "Versicherten-Nr.";
-		};
+		return UiLabels.entityTypeLabelDe(type);
 	}
 
 	static String sourceLabelDe(DetectionSource source) {
-		return switch (source) {
-			case MANUAL -> "Manuell";
-			case DETERMINISTIC -> "Regel";
-			case LLM -> "KI-Modell";
-		};
+		return UiLabels.sourceLabelDe(source);
 	}
 }

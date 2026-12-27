@@ -3,9 +3,11 @@ package de.safeaiproxy.web;
 import de.safeaiproxy.application.SessionNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
@@ -24,6 +26,7 @@ public class WorkbenchExceptionHandler {
 	}
 
 	@ExceptionHandler(Exception.class)
+	@ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
 	public String handleUnexpectedException(Exception ex, Model model) {
 		log.error("Unhandled web exception ({})", ex.getClass().getSimpleName());
 		model.addAttribute(
