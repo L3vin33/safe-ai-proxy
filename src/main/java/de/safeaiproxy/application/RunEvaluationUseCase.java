@@ -17,7 +17,8 @@ import java.util.Objects;
 /**
  * Use case executing deterministic Java-only and Hybrid detection across the synthetic evaluation
  * dataset without creating any session or audit-log entries.
- * Short-circuits remaining LLM calls as soon as the first invocation reports {@code degraded}.
+ * Short-circuits remaining LLM calls as soon as any invocation reports {@code degraded} and resets
+ * the hybrid span set to deterministic Java-only results so degraded runs never mix partial LLM output.
  */
 public final class RunEvaluationUseCase {
 
@@ -95,32 +96,28 @@ public final class RunEvaluationUseCase {
 			EvalDatasetCase datasetCase = cases.get(i);
 			String text = datasetCase.text();
 			List<TextSpan> javaSpans = javaOnlyPerCase.get(i);
-			List<TextSpan> hybridSpans;
 
-			if (degraded) {
-				hybridSpans = javaSpans;
-			} else {
-				LlmDetectionResult llmResult = invokeLlmSafely(text, policyProfile);
-				if (llmResult.degraded()) {
-					degraded = true;
-					hybridMode = DetectionMode.DETERMINISTIC;
-					hybridSpans = javaSpans;
-				} else {
-					hybridMode = llmResult.mode();
-					List<TextSpan> combined = new ArrayList<>(javaSpans);
-					for (TextSpan span : llmResult.spans()) {
-						if (span != null
-								&& policyProfile.supports(span.entityType())
-								&& span.start() >= 0
-								&& span.end() <= text.length()
-								&& span.start() < span.end()) {
-							combined.add(span);
-						}
-					}
-					hybridSpans = spanMerger.merge(combined, text.length());
-				}
+			LlmDetectionResult llmResult = invokeLlmSafely(text, policyProfile);
+			if (llmResult.degraded()) {
+				degraded = true;
+				hybridMode = DetectionMode.DETERMINISTIC;
+				shiftedHybrid.clear();
+				shiftedHybrid.addAll(shiftedJavaOnly);
+				break;
 			}
 
+			hybridMode = llmResult.mode();
+			List<TextSpan> combined = new ArrayList<>(javaSpans);
+			for (TextSpan span : llmResult.spans()) {
+				if (span != null
+						&& policyProfile.supports(span.entityType())
+						&& span.start() >= 0
+						&& span.end() <= text.length()
+						&& span.start() < span.end()) {
+					combined.add(span);
+				}
+			}
+			List<TextSpan> hybridSpans = spanMerger.merge(combined, text.length());
 			for (TextSpan span : hybridSpans) {
 				shiftedHybrid.add(shiftSpan(span, offset));
 			}

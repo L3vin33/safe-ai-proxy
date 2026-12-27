@@ -100,6 +100,40 @@ class RunEvaluationUseCaseTest {
 	}
 
 	@Test
+	void resetsHybridReportToJavaOnlyAndShortCircuitsWhenMidRunLlmCallDegrades() {
+		DemoLlmEntityDetector demoDetector = new DemoLlmEntityDetector();
+		AtomicInteger calls = new AtomicInteger();
+		AtomicInteger firstCaseSpans = new AtomicInteger();
+		LlmEntityDetector midRunDegradingDetector = (text, profile) -> {
+			int invocation = calls.incrementAndGet();
+			if (invocation == 1) {
+				LlmDetectionResult firstResult = demoDetector.detect(text, profile);
+				firstCaseSpans.set(firstResult.spans().size());
+				return firstResult;
+			}
+			return LlmDetectionResult.degradedFallback();
+		};
+		RunEvaluationUseCase useCase = new RunEvaluationUseCase(
+				datasetProvider,
+				DeterministicDetectionPipeline.withDefaultDetectors(),
+				midRunDegradingDetector,
+				new SpanMerger(),
+				new EvaluationCalculator(),
+				FIXED_CLOCK
+		);
+
+		EvalComparisonReport report = useCase.evaluate(PolicyProfile.HEALTHCARE_CUSTOMER_SERVICE);
+
+		assertThat(firstCaseSpans.get()).isGreaterThan(0);
+		assertThat(calls.get()).isEqualTo(2);
+		assertThat(report.ollamaDegraded()).isTrue();
+		assertThat(report.hybridDetectionMode()).isEqualTo(DetectionMode.DETERMINISTIC);
+		assertThat(report.hybridReport()).isEqualTo(report.javaOnlyReport());
+		assertThat(report.strictMicroF1Delta()).isZero();
+		assertThat(report.overlapMicroF1Delta()).isZero();
+	}
+
+	@Test
 	void filtersGroundTruthAccordingToSelectedPolicyProfile() {
 		RunEvaluationUseCase useCase = new RunEvaluationUseCase(
 				datasetProvider,
