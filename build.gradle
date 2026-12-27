@@ -26,6 +26,7 @@ dependencies {
 	implementation 'org.flywaydb:flyway-core'
 	implementation 'org.webjars:bootstrap:5.3.8'
 	implementation 'org.webjars:webjars-locator-lite'
+	implementation 'org.apache.pdfbox:pdfbox:3.0.8'
 	runtimeOnly 'com.h2database:h2'
 
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'

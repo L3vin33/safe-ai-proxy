@@ -151,6 +151,9 @@ class TemplateHygieneTest {
 
 	@Test
 	void renderedDashboardMeetsStrictDomHygiene() throws Exception {
+		mockMvc.perform(post("/analyze").param("text", "Herr Max Mustermann, mail@example.org"))
+				.andExpect(status().is3xxRedirection());
+
 		String dashboardHtml = mockMvc.perform(get("/dashboard"))
 				.andExpect(status().isOk())
 				.andReturn()

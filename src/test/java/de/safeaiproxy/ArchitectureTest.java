@@ -66,4 +66,14 @@ class ArchitectureTest {
 	static final ArchRule transactionalOnlyInInfrastructure = methods()
 			.that().areAnnotatedWith(Transactional.class)
 			.should().beDeclaredInClassesThat().resideInAPackage("de.safeaiproxy.infrastructure..");
+
+	@ArchTest
+	static final ArchRule transactionalClassesOnlyInInfrastructure = noClasses()
+			.that().resideOutsideOfPackage("de.safeaiproxy.infrastructure..")
+			.should().beAnnotatedWith(Transactional.class);
+
+	@ArchTest
+	static final ArchRule domainAndApplicationDoNotDependOnPdfBox = noClasses()
+			.that().resideInAnyPackage("de.safeaiproxy.domain..", "de.safeaiproxy.application..")
+			.should().dependOnClassesThat().resideInAPackage("org.apache.pdfbox..");
 }

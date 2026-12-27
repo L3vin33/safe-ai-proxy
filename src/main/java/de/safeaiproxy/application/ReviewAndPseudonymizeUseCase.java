@@ -104,21 +104,19 @@ public final class ReviewAndPseudonymizeUseCase {
 		List<TextSpan> merged = spanMerger.merge(combined, originalText.length());
 
 		boolean changed = !merged.equals(session.detectedSpans());
-		int newManualAddedCount = session.manualAddedCount();
-		if (changed) {
-			Set<TextSpan> previousSpans = Set.copyOf(session.detectedSpans());
-			int effectiveNewManual = (int) merged.stream()
-					.filter(s -> s.source() == DetectionSource.MANUAL && !previousSpans.contains(s))
-					.count();
-			newManualAddedCount += effectiveNewManual;
+		if (!changed) {
+			return new ManualSpanUpdateResult(session, newManualSpans.size());
 		}
+
+		Set<TextSpan> previousSpans = Set.copyOf(session.detectedSpans());
+		int effectiveNewManual = (int) merged.stream()
+				.filter(s -> s.source() == DetectionSource.MANUAL && !previousSpans.contains(s))
+				.count();
+		int newManualAddedCount = session.manualAddedCount() + effectiveNewManual;
 
 		ProxySession updated = session.withDetectedSpans(merged, newManualAddedCount, clock.instant());
 		sessionStore.save(updated);
-
-		if (changed) {
-			updateAuditRecord(updated.auditRecordId(), merged, newManualAddedCount);
-		}
+		updateAuditRecord(updated.auditRecordId(), merged, newManualAddedCount);
 		return new ManualSpanUpdateResult(updated, newManualSpans.size());
 	}
 

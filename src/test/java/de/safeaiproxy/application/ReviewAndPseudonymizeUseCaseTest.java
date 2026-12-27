@@ -157,6 +157,42 @@ class ReviewAndPseudonymizeUseCaseTest {
 	}
 
 	@Test
+	void resubmittingIdenticalManualSpanPreservesPseudonymizedStateAndAuditRecord() {
+		String text = "Projekt Orion mit Mail erika@example.org.";
+		ProxySession session = analyzeUseCase.analyze(null, text, PolicyProfile.GDPR_STANDARD);
+
+		ManualSpanUpdateResult firstManual = reviewUseCase.addManualSpans(
+				session.id(),
+				"Projekt Orion",
+				EntityType.ORGANIZATION,
+				false
+		);
+		assertThat(firstManual.addedCount()).isEqualTo(1);
+		assertThat(firstManual.session().manualAddedCount()).isEqualTo(1);
+
+		ProxySession pseudonymized = reviewUseCase.pseudonymize(session.id(), List.of(0, 1));
+		String expectedPseudonymizedText = pseudonymized.pseudonymizedText();
+		List<TextSpan> expectedActiveSpans = pseudonymized.activeSpans();
+		Map<EntityType, Integer> expectedCounts = pseudonymized.entityCounts();
+		AuditRecord auditBefore = auditRepo.findById(session.auditRecordId()).orElseThrow();
+
+		ManualSpanUpdateResult duplicate = reviewUseCase.addManualSpans(
+				session.id(),
+				"Projekt Orion",
+				EntityType.ORGANIZATION,
+				false
+		);
+		assertThat(duplicate.addedCount()).isEqualTo(1);
+		assertThat(duplicate.session().pseudonymizedText()).isEqualTo(expectedPseudonymizedText);
+		assertThat(duplicate.session().activeSpans()).isEqualTo(expectedActiveSpans);
+		assertThat(duplicate.session().entityCounts()).isEqualTo(expectedCounts);
+		assertThat(duplicate.session().manualAddedCount()).isEqualTo(1);
+
+		AuditRecord auditAfter = auditRepo.findById(session.auditRecordId()).orElseThrow();
+		assertThat(auditAfter).isEqualTo(auditBefore);
+	}
+
+	@Test
 	void skipsAuditUpdatesSafelyWhenAuditRecordIdIsNull() {
 		UUID id = UUID.randomUUID();
 		String text = "Mail: max@example.org";
